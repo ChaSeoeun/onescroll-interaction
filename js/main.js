@@ -2044,3 +2044,148 @@ initSong();
 initSongIntroFold();
 initSongMix();
 initScrollDraw();
+
+function initClassReveal() {
+    const section = document.querySelector(".class-section");
+    if (!section) return;
+    const blocks = [...section.querySelectorAll(".class-intro, .class-section-heading, .class-steps")];
+    let queued = false;
+    section.classList.add("is-scroll-reveal");
+
+    const paint = () => {
+        queued = false;
+        const viewportHeight = window.innerHeight;
+        blocks.forEach(block => {
+            // Read the layout position so the reveal transform cannot shift its own trigger.
+            const top = block.offsetParent.getBoundingClientRect().top + block.offsetTop;
+            const revealPoint = block.matches(".class-steps")
+                ? top + Math.min(block.offsetHeight, viewportHeight) / 3
+                : top + Math.min(block.offsetHeight, viewportHeight);
+            block.classList.toggle("is-visible", revealPoint <= viewportHeight);
+        });
+    };
+    const queuePaint = () => {
+        if (queued) return;
+        queued = true;
+        requestAnimationFrame(paint);
+    };
+
+    window.addEventListener("scroll", queuePaint, { passive: true });
+    window.addEventListener("resize", queuePaint);
+    window.addEventListener("load", queuePaint);
+    window.addEventListener("pageshow", queuePaint);
+    if (document.fonts) document.fonts.ready.then(queuePaint);
+    paint();
+}
+
+function initClassContentReveal() {
+    if (reduceMotion) return;
+
+    const card = document.querySelector(".class-video-card");
+    if (card) {
+        card.classList.add("is-unfolding");
+        const unfold = gsap.timeline({
+            scrollTrigger: {
+                trigger: card,
+                start: "center 90%",
+                end: "center 55%",
+                scrub: 0.4,
+                invalidateOnRefresh: true
+            }
+        });
+        unfold.fromTo(card, {
+            clipPath: "inset(calc(50% - 2px) 0 calc(50% - 2px) 0)"
+        }, {
+            clipPath: "inset(calc(0% - 0px) 0 calc(0% - 0px) 0)",
+            duration: 1,
+            ease: "power2.inOut"
+        }, 0);
+        unfold.fromTo(card, {
+            "--class-unfold-line-opacity": 1
+        }, {
+            "--class-unfold-line-opacity": 0,
+            duration: 0.45,
+            ease: "none"
+        }, 0.12);
+        unfold.fromTo(card.querySelectorAll(".class-video-copy > *, .class-video-preview"), {
+            autoAlpha: 0,
+            y: 18
+        }, {
+            autoAlpha: 1,
+            y: 0,
+            duration: 0.65,
+            ease: "power2.out"
+        }, 0.22);
+
+        const types = document.querySelector(".class-types");
+        if (types) {
+            // Reveal the title and table only after the video card is fully open.
+            unfold.fromTo(types, { autoAlpha: 0 }, {
+                autoAlpha: 1,
+                duration: 0.3,
+                ease: "power2.out"
+            }, 1);
+        }
+    }
+
+    // Keep each category and its rowspan label together as it enters the viewport.
+    document.querySelectorAll(".class-table > tbody").forEach(group => {
+        gsap.fromTo(group.querySelectorAll("th, td"), {
+            autoAlpha: 0,
+            y: 28
+        }, {
+            autoAlpha: 1,
+            y: 0,
+            ease: "power2.out",
+            scrollTrigger: {
+                trigger: group,
+                start: "top 90%",
+                end: "top 72%",
+                scrub: 0.3,
+                invalidateOnRefresh: true
+            }
+        });
+    });
+}
+
+function initClassSection() {
+    initClassReveal();
+    initClassContentReveal();
+
+    const choices = [...document.querySelectorAll('.class-choice-grid input[type="checkbox"]')];
+    const updateChoices = () => {
+        const atLimit = choices.filter(input => input.checked).length >= 3;
+        choices.forEach(input => { input.disabled = atLimit && !input.checked; });
+    };
+    choices.forEach(input => input.addEventListener("change", updateChoices));
+    updateChoices();
+
+    const opener = document.querySelector("#classVideoOpen");
+    const dialog = document.querySelector("#classVideoDialog");
+    const video = document.querySelector("#classVideo");
+    const close = document.querySelector("#classVideoClose");
+    if (!opener || !dialog || !video || !close || typeof dialog.showModal !== "function") return;
+
+    opener.addEventListener("click", event => {
+        event.preventDefault();
+        if (songOut) tuckSong();
+        dialog.showModal();
+        document.documentElement.classList.add("class-video-open");
+        video.src = opener.href;
+        video.play().catch(() => {
+            // 자동 재생이 제한된 경우 영상의 기본 재생 버튼으로 시작할 수 있다.
+        });
+    });
+    close.addEventListener("click", () => dialog.close());
+    dialog.addEventListener("click", event => {
+        if (event.target === dialog) dialog.close();
+    });
+    dialog.addEventListener("close", () => {
+        video.pause();
+        video.removeAttribute("src");
+        video.load();
+        document.documentElement.classList.remove("class-video-open");
+    });
+}
+
+initClassSection();
