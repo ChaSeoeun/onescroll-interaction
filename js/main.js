@@ -1612,8 +1612,14 @@ function paintScrollExit() {
     scrollExitPath.style.opacity = drawn > 1 ? "1" : "0";
 
     const straightT = clamp((scroll - (start + curveScroll)) / Math.max(1, available - curveScroll), 0, 1);
+    const travel = Math.max(1, scrollOpen.offsetHeight - window.innerHeight);
+    const bloomT = clamp((scroll - openTop) / travel, 0, 1);
+    const showBloom = scroll >= openTop && openRect.bottom > 0 && straightT >= 1;
     const arriveY = yOf(pageArriveY);
-    const tipY = lerp(pageArriveY, openTop + window.innerHeight / 2, straightT) - scroll;
+    // 원이 화면 중앙에서 커지는 동안 선 끝도 같은 지점에 고정한다.
+    const tipY = showBloom
+        ? window.innerHeight / 2
+        : lerp(pageArriveY, openTop + window.innerHeight / 2, straightT) - scroll;
     const stemHeight = Math.max(0, tipY - arriveY);
     const stemOverlap = stroke * 0.45;
     if (scrollExitStem) {
@@ -1627,9 +1633,6 @@ function paintScrollExit() {
         });
     }
 
-    const travel = Math.max(1, scrollOpen.offsetHeight - window.innerHeight);
-    const bloomT = clamp((scroll - openTop) / travel, 0, 1);
-    const showBloom = scroll >= openTop && openRect.bottom > 0 && straightT >= 1;
     const cover = Math.hypot(window.innerWidth, window.innerHeight) / 12 * 1.08;
     if (scrollBloom) gsap.set(scrollBloom, { opacity: 0, scale: 1 });
 
@@ -1981,13 +1984,22 @@ function initSongMix() {
             trigger: mix,
             start: "top top",
             end: "bottom bottom",
-            scrub: 0.6,
+            scrub: 0.25,
             invalidateOnRefresh: true
         }
     });
     const barWidth = () => Math.min(880, window.innerWidth * 0.74);
     const barHeight = () => Math.min(110, Math.max(64, window.innerHeight * 0.1));
-    timeline.fromTo(panel, { opacity: 0, scale: 0.92 }, { opacity: 1, scale: 1, ease: "power2.out", duration: 0.04 }, 0);
+    timeline.fromTo(panel, {
+        opacity: 0,
+        y: () => window.innerHeight * 0.55
+    }, {
+        opacity: 1,
+        y: 0,
+        ease: "power2.out",
+        duration: 0.32
+    }, 0);
+    // 390곡이 중앙에 도착한 뒤 스크롤 구간을 두고 배경을 확장한다.
     timeline.fromTo(panel, {
         width: barWidth,
         height: barHeight,
@@ -1996,18 +2008,18 @@ function initSongMix() {
         width: () => window.innerWidth,
         height: () => window.innerHeight,
         borderRadius: 0,
-        ease: "power2.inOut",
-        duration: 0.4,
+        ease: "power3.inOut",
+        duration: 0.24,
         immediateRender: false
-    }, 0.14);
+    }, 0.52);
     timeline.fromTo(head, {
         y: () => inner.offsetHeight / 2 - (head.offsetTop + title.offsetHeight / 2)
     }, {
         y: 0,
         ease: "power2.inOut",
-        duration: 0.26
-    }, 0.4);
-    timeline.fromTo(rest, { opacity: 0, y: 36 }, { opacity: 1, y: 0, ease: "power2.out", duration: 0.2, stagger: 0.05, immediateRender: false }, 0.52);
+        duration: 0.18
+    }, 0.7);
+    timeline.fromTo(rest, { opacity: 0, y: 36 }, { opacity: 1, y: 0, ease: "power2.out", duration: 0.12, stagger: 0.04, immediateRender: false }, 0.8);
     timeline.set({}, {}, 1);
 }
 
@@ -2021,7 +2033,7 @@ function initSongIntroFold() {
         scrollTrigger: {
             trigger: mix,
             start: "top top",
-            end: () => `+=${window.innerHeight * 0.1}`,
+            end: () => `+=${window.innerHeight * 0.65}`,
             scrub: 0.5,
             invalidateOnRefresh: true
         }
