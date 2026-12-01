@@ -1,5 +1,35 @@
 gsap.registerPlugin(ScrollTrigger);
 
+// ============================================================================
+// 01. 공통 설정과 계산 함수
+// ============================================================================
+// GSAP → ScrollTrigger → main.js 순서로, HTML 맨 아래에서 로드합니다.
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function clamp(value, min, max) {
+    return Math.max(min, Math.min(max, value));
+}
+
+function lerp(from, to, t) {
+    return from + (to - from) * t;
+}
+
+function lerpRect(from, to, t) {
+    return {
+        left: lerp(from.left, to.left, t),
+        top: lerp(from.top, to.top, t),
+        width: lerp(from.width, to.width, t),
+        height: lerp(from.height, to.height, t),
+    };
+}
+
+function rangeProgress(start, distance) {
+    return clamp((window.scrollY - start) / distance, 0, 1);
+}
+
+// ============================================================================
+// 02. 첫 화면: 이미지 축소 → PC 프레임 → 소개 영상
+// ============================================================================
 const FRAME_ASPECT = 1185 / 913;
 const HOLE = {
     left: 0.0489451476793249,
@@ -24,23 +54,6 @@ let videoOn = false;
 
 let introPx = 1;
 
-function clamp(value, min, max) {
-    return Math.max(min, Math.min(max, value));
-}
-
-function lerp(from, to, t) {
-    return from + (to - from) * t;
-}
-
-function lerpRect(from, to, t) {
-    return {
-        left: lerp(from.left, to.left, t),
-        top: lerp(from.top, to.top, t),
-        width: lerp(from.width, to.width, t),
-        height: lerp(from.height, to.height, t),
-    };
-}
-
 function fitFrame(maxWidth, maxHeight) {
     let width = maxWidth;
     let height = width / FRAME_ASPECT;
@@ -60,6 +73,7 @@ function holeRect(frameRect) {
     };
 }
 
+// PC 프레임의 원본 비율과 화면 구멍(HOLE)을 기준으로 모든 크기·좌표를 계산합니다.
 function metrics() {
     const vw = document.documentElement.clientWidth;
     const vh = window.innerHeight;
@@ -84,10 +98,6 @@ function metrics() {
     };
 
     return {
-        vw,
-        vh,
-        narrow,
-        column,
         land,
         end,
         heroStart: { left: -story.getBoundingClientRect().left, top: 0, width: vw, height: vh },
@@ -102,6 +112,7 @@ function measure() {
     copySpacer.style.height = narrow ? "0px" : `${introPx}px`;
 }
 
+// 매 프레임 play()를 호출하지 않고, 영상 구간 진입/이탈 시에만 재생 상태를 바꿉니다.
 function syncVideo(slide) {
     if (!screenVideo) return;
     const shouldPlay = slide >= 1.02;
@@ -150,10 +161,6 @@ function render(introP, slide) {
     gsap.set(hint, { opacity: 1 - clamp(introP / 0.12, 0, 1) });
 }
 
-function rangeProgress(start, distance) {
-    return clamp((window.scrollY - start) / distance, 0, 1);
-}
-
 function swapProgress() {
     const start = introPx * 0.78;
     return rangeProgress(start, window.innerHeight * 0.22);
@@ -170,32 +177,36 @@ function renderFromScroll() {
     render(clamp(window.scrollY / introPx, 0, 1), swapProgress() + videoProgress());
 }
 
-const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-if (reduceMotion) {
-    copySpacer.style.height = "0px";
-    render(1, 2);
-} else {
-    measure();
-
-    ScrollTrigger.create({
-        trigger: story,
-        start: "top top",
-        end: "bottom bottom",
-        scrub: true,
-        onRefresh: renderFromScroll,
-        onUpdate: renderFromScroll,
-    });
-
-    ScrollTrigger.addEventListener("refreshInit", measure);
-    window.addEventListener("load", () => {
+function initHero() {
+    if (reduceMotion) {
+        copySpacer.style.height = "0px";
+        render(1, 2);
+    } else {
         measure();
-        ScrollTrigger.refresh();
-    });
 
-    renderFromScroll();
+        ScrollTrigger.create({
+            trigger: story,
+            start: "top top",
+            end: "bottom bottom",
+            scrub: true,
+            onRefresh: renderFromScroll,
+            onUpdate: renderFromScroll,
+        });
+
+        ScrollTrigger.addEventListener("refreshInit", measure);
+        window.addEventListener("load", () => {
+            measure();
+            ScrollTrigger.refresh();
+        });
+
+        renderFromScroll();
+    }
 }
 
+// ============================================================================
+// 03. 교육 철학과 회원 인터뷰
+// ============================================================================
+// 이미지 축소가 진행된 뒤 제목과 설명을 공개합니다. 구간 길이는 end에서 조절합니다.
 function initPrinciplesIntro() {
     const section = document.querySelector("#principles");
     const sticky = document.querySelector(".principles__sticky");
@@ -252,111 +263,1004 @@ function initPrinciplesIntro() {
     }
 }
 
-initPrinciplesIntro();
-
+// 넓은 화면에서는 카드를 나란히, 좁은 화면에서는 양방향 순환으로 배치합니다.
 function initInterviews() {
     document.querySelectorAll(".interview").forEach((root) => {
-    const cards = [...root.querySelectorAll(".interview__card")];
-    const prev = root.querySelector(".interview__nav--prev");
-    const next = root.querySelector(".interview__nav--next");
-    if (!cards.length || !prev || !next) return;
-    let index = cards.length <= 4 ? 0 : Math.floor((cards.length - 1) / 2);
+        const cards = [...root.querySelectorAll(".interview__card")];
+        const prev = root.querySelector(".interview__nav--prev");
+        const next = root.querySelector(".interview__nav--next");
+        if (!cards.length || !prev || !next) return;
+        let index = cards.length <= 4 ? 0 : Math.floor((cards.length - 1) / 2);
 
-    function paint() {
-        const gap = 32;
-        const fit = (root.clientWidth - 88 - gap * (cards.length - 1)) / cards.length;
-        const spread = cards.length <= 4 && fit >= 260;
-        if (spread) {
-            const width = Math.min(460, fit);
-            const step = width + gap;
+        function paint() {
+            const gap = 32;
+            const fit = (root.clientWidth - 88 - gap * (cards.length - 1)) / cards.length;
+            const spread = cards.length <= 4 && fit >= 260;
+            if (spread) {
+                const width = Math.min(460, fit);
+                const step = width + gap;
+                cards.forEach((card, i) => {
+                    const visual = (i - index + cards.length) % cards.length;
+                    const pos = visual - (cards.length - 1) / 2;
+                    card.style.width = width + "px";
+                    card.style.marginLeft = (-width / 2) + "px";
+                    card.classList.remove("is-active");
+                    card.style.transform = `translateX(${pos * step}px)`;
+                    card.style.zIndex = "1";
+                    card.style.opacity = "1";
+                    card.style.visibility = "visible";
+                });
+                return;
+            }
+            const cardWidth = cards[0].offsetWidth;
+            const step = cardWidth + 28;
+            const room = root.clientWidth / 2 - cardWidth / 2 - 64;
+            const limit = Math.max(0, Math.min(2, Math.floor(room / step)));
             cards.forEach((card, i) => {
-                const visual = (i - index + cards.length) % cards.length;
-                const pos = visual - (cards.length - 1) / 2;
-                card.style.width = width + "px";
-                card.style.marginLeft = (-width / 2) + "px";
-                card.classList.remove("is-active");
-                card.style.transform = `translateX(${pos * step}px)`;
-                card.style.zIndex = "1";
-                card.style.opacity = "1";
-                card.style.visibility = "visible";
+                let offset = i - index;
+                if (offset > cards.length / 2) offset -= cards.length;
+                if (offset < -cards.length / 2) offset += cards.length;
+                const far = Math.abs(offset) > limit;
+                const active = offset === 0;
+                card.classList.toggle("is-active", active);
+                card.style.transform = `translateX(${offset * step}px) scale(${active ? 1.04 : 0.96})`;
+                card.style.zIndex = String(5 - Math.abs(offset));
+                card.style.opacity = far ? "0" : "1";
+                card.style.visibility = far ? "hidden" : "visible";
             });
-            return;
         }
-        const cardWidth = cards[0].offsetWidth;
-        const step = cardWidth + 28;
-        const room = root.clientWidth / 2 - cardWidth / 2 - 64;
-        const limit = Math.max(0, Math.min(2, Math.floor(room / step)));
-        cards.forEach((card, i) => {
-            let offset = i - index;
-            if (offset > cards.length / 2) offset -= cards.length;
-            if (offset < -cards.length / 2) offset += cards.length;
-            const far = Math.abs(offset) > limit;
-            const active = offset === 0;
-            card.classList.toggle("is-active", active);
-            card.style.transform = `translateX(${offset * step}px) scale(${active ? 1.04 : 0.96})`;
-            card.style.zIndex = String(5 - Math.abs(offset));
-            card.style.opacity = far ? "0" : "1";
-            card.style.visibility = far ? "hidden" : "visible";
-        });
-    }
 
-    prev.addEventListener("click", () => {
-        index = (index - 1 + cards.length) % cards.length;
-        paint();
-    });
-    next.addEventListener("click", () => {
-        index = (index + 1) % cards.length;
-        paint();
-    });
-    cards.forEach((card, i) => {
-        card.addEventListener("click", (event) => {
-            if (event.target.closest("a")) return;
-            index = i;
+        prev.addEventListener("click", () => {
+            index = (index - 1 + cards.length) % cards.length;
             paint();
         });
-    });
-    window.addEventListener("resize", paint);
-    paint();
+        next.addEventListener("click", () => {
+            index = (index + 1) % cards.length;
+            paint();
+        });
+        cards.forEach((card, i) => {
+            card.addEventListener("click", (event) => {
+                if (event.target.closest("a")) return;
+                index = i;
+                paint();
+            });
+        });
+        window.addEventListener("resize", paint);
+        paint();
     });
 }
 
-initInterviews();
-
-
-document.querySelectorAll(".principles__toggle").forEach((button) => {
-    button.addEventListener("click", () => {
-        const item = button.closest("li");
-        const open = item.classList.toggle("is-open");
-        button.setAttribute("aria-expanded", String(open));
+function initPrinciplesToggles() {
+    document.querySelectorAll(".principles__toggle").forEach((button) => {
+        button.addEventListener("click", () => {
+            const item = button.closest("li");
+            const open = item.classList.toggle("is-open");
+            button.setAttribute("aria-expanded", String(open));
+        });
     });
-});
+}
 
-const resizeScrollKey = "onescroll-resize-y";
-const savedResizeY = sessionStorage.getItem(resizeScrollKey);
-if (savedResizeY) sessionStorage.removeItem(resizeScrollKey);
+// ============================================================================
+// 04. 화면 크기 변경 시 스크롤 위치 복원
+// ============================================================================
+// 여러 고정 구간의 좌표를 새 화면 크기에 맞춰 다시 계산하기 위해 재로드 후 위치를 복원합니다.
+function initResizeRestoration() {
+    const resizeScrollKey = "onescroll-resize-y";
+    const savedResizeY = sessionStorage.getItem(resizeScrollKey);
+    if (savedResizeY) sessionStorage.removeItem(resizeScrollKey);
 
-window.addEventListener("load", () => {
-    if (!savedResizeY) return;
-    window.scrollTo(0, Number(savedResizeY));
-    ScrollTrigger.refresh();
-});
+    window.addEventListener("load", () => {
+        if (!savedResizeY) return;
+        window.scrollTo(0, Number(savedResizeY));
+        ScrollTrigger.refresh();
+    });
 
-let resizeReloadTimer;
-let resizeWidth = window.innerWidth;
-let resizeHeight = window.innerHeight;
-window.addEventListener("resize", () => {
-    clearTimeout(resizeReloadTimer);
-    resizeReloadTimer = setTimeout(() => {
-        if (window.innerWidth === resizeWidth && window.innerHeight === resizeHeight) return;
-        sessionStorage.setItem(resizeScrollKey, String(window.scrollY));
-        location.reload();
-    }, 250);
-});
+    let resizeReloadTimer;
+    const resizeWidth = window.innerWidth;
+    const resizeHeight = window.innerHeight;
+    window.addEventListener("resize", () => {
+        clearTimeout(resizeReloadTimer);
+        resizeReloadTimer = setTimeout(() => {
+            if (window.innerWidth === resizeWidth && window.innerHeight === resizeHeight) return;
+            sessionStorage.setItem(resizeScrollKey, String(window.scrollY));
+            location.reload();
+        }, 250);
+    });
+}
 
+// ============================================================================
+// 05. 동화: 썸네일 → 구성 비율 → 단계표 → 주제 탐색
+// ============================================================================
 const stories = document.querySelector(".stories");
 const storiesStage = document.querySelector(".stories-stage");
 const storiesScroll = document.querySelector("#storiesScroll");
 const STORIES_IRIS_END = 0.62;
+
+// 갤러리의 등장 여부만 상태로 관리하고, 차트·단계표·주제의 위치는 스크롤 진행률로 계산합니다.
+function initStories() {
+    if (!stories || !storiesScroll) return;
+
+    const storiesGallery = stories.querySelector(".stories-gallery");
+    const storiesCopy = stories.querySelector(".stories-count");
+    const storiesHint = stories.querySelector(".stories-count > span");
+    const storiesChart = stories.querySelector(".stories-chart");
+    const storiesLevels = stories.querySelector(".stories-levels");
+    const storiesSegs = [...stories.querySelectorAll(".stories-seg")];
+    const storiesTopics = stories.querySelector(".stories-topics");
+    const storiesSlotRoot = storiesTopics.querySelector(".stories-topics-slots");
+    const STORIES_SLOT_COUNT = 5;
+    storiesSlotRoot.replaceChildren(...Array.from({ length: STORIES_SLOT_COUNT }, () => {
+        const slot = document.createElement("div");
+        slot.className = "stories-topics-slot";
+        const frame = document.createElement("div");
+        frame.className = "stories-slot-frame";
+        const label = document.createElement("p");
+        label.className = "stories-in";
+        slot.append(frame, label);
+        return slot;
+    }));
+    let storiesTopicButtons = [];
+    const storiesTopicName = storiesTopics.querySelector(".stories-topics-copy h3");
+    const storiesTopicCount = storiesTopics.querySelector(".stories-topics-count b");
+    const storiesTopicDesc = storiesTopics.querySelector(".stories-topics-desc");
+    const storiesTopicLabels = [...storiesTopics.querySelectorAll(".stories-topics-slot p")];
+    const storiesTopicReveals = [...storiesTopics.querySelectorAll(".stories-in")];
+    let storiesThumbs = [];
+    let storiesCast = [];
+    let storiesTopicIndex = 0;
+    let storiesTopicOffset = 0;
+    let storiesTl = null;
+    let storiesGalleryVisible = false;
+    let switching = false;
+    let storiesGalleryArmed = false;
+    let storiesProgress = 0;
+
+    // 제목(5,800편)이 보인 상태에서 휠 한 번 정도 내리면 썸네일이 나온다
+    const STORIES_GALLERY_SCROLL = 40;
+
+    function disarmStoriesGallery() {
+        storiesGalleryArmed = false;
+        storiesFollow();
+    }
+
+    function storiesScrolledIn(self) {
+        return self.progress * (self.end - self.start);
+    }
+
+    // 빠른 스크롤은 등장 트윈을 기다리지 않고 썸네일을 제자리에 둔다
+    function settleStoriesGallery() {
+        if (storiesTl) storiesTl.kill();
+        storiesGalleryVisible = true;
+        switching = false;
+        gsap.set(storiesCopy, { scale: 0.78 });
+        storiesThumbs.forEach((thumb) => {
+            gsap.set(thumb, {
+                xPercent: -50,
+                yPercent: -50,
+                x: Number(thumb.dataset.x),
+                y: Number(thumb.dataset.y),
+                skewY: Number(thumb.dataset.skew),
+                rotation: 0,
+                scale: 1,
+                opacity: 1
+            });
+        });
+    }
+
+    // 등장/퇴장 트윈이 끝난 후 최신 목표 상태를 반영해 빠른 역방향 스크롤에서도 중복 실행을 막습니다.
+    function storiesFollow() {
+        if (switching || storiesGalleryArmed === storiesGalleryVisible) return;
+        if (storiesGalleryArmed) showStoriesGallery();
+        else hideStoriesGallery();
+    }
+
+    // 썸네일 배치와 등장/퇴장
+    // featured.jpg 원본 184x123 비율 그대로 둬야 잘리지 않는다
+    const STORIES_RATIO = 184 / 123;
+    const storiesIds = [
+        ...range(11, 61), ...range(63, 87), ...range(97, 153), ...range(170, 183)
+    ];
+
+    function range(from, to) {
+        return Array.from({ length: to - from + 1 }, (_, i) => from + i);
+    }
+
+    // 바깥 열일수록 크고 더 기울여 곡면처럼 보이게 한다. 같은 열은 같은 기울기라 서로 겹치지 않는다
+    function layoutStoriesScreen() {
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        const gap = Math.max(8, vw * .006);
+        const baseWidth = vw * .118;
+        const growth = .085;
+
+        const columns = [{ col: 0, x: 0, w: baseWidth }];
+        for (const side of [-1, 1]) {
+            let edge = baseWidth / 2;
+            for (let k = 1; edge < vw / 2; k++) {
+                const w = baseWidth * (1 + growth * k);
+                const x = edge + gap + w / 2;
+                columns.push({ col: side * k, x: side * x, w });
+                edge = x + w / 2;
+            }
+        }
+
+        const holeW = storiesCopy.offsetWidth * .78 / 2 + vw * .025;
+        const holeH = storiesCopy.offsetHeight * .78 / 2 + vh * .035;
+        const cells = [];
+        columns.forEach(({ col, x, w }) => {
+            const h = w / STORIES_RATIO;
+            const pitch = h + gap;
+            const rows = Math.ceil((vh / 2 + h) / pitch);
+            for (let row = -rows; row <= rows; row++) {
+                const y = row * pitch;
+                if (Math.abs(x) - w / 2 < holeW && Math.abs(y) - h / 2 < holeH) continue;
+                if (Math.abs(y) - h / 2 > vh / 2) continue;
+                cells.push({ col, x, y, w, h });
+            }
+        });
+        cells.sort((a, b) => Math.hypot(a.x, a.y * 1.4) - Math.hypot(b.x, b.y * 1.4));
+
+        if (storiesThumbs.length !== cells.length) {
+            storiesGallery.replaceChildren();
+            storiesThumbs = cells.map((_, index) => {
+                const thumb = document.createElement("img");
+                const id = storiesIds[index % storiesIds.length];
+                thumb.className = "stories-thumb";
+                thumb.alt = "";
+                thumb.src = `https://img.littlefox.co.kr/static/contents/series/FS${String(id).padStart(4, "0")}/featured.jpg`;
+                thumb.dataset.src = thumb.src;
+                storiesGallery.append(thumb);
+                return thumb;
+            });
+        }
+
+        cells.forEach((cell, index) => {
+            const thumb = storiesThumbs[index];
+            thumb.style.width = `${cell.w}px`;
+            thumb.style.height = `${cell.h}px`;
+            thumb.dataset.x = cell.x;
+            thumb.dataset.y = cell.y;
+            thumb.dataset.w = cell.w;
+            thumb.dataset.h = cell.h;
+            thumb.dataset.skew = Math.sign(cell.col) * Math.min(Math.abs(cell.col) * 1.8, 9);
+            const ringW = holeW + baseWidth * .72;
+            const ringH = holeH + baseWidth / STORIES_RATIO * .85;
+            const besideText = Math.abs(cell.x) - cell.w / 2 < ringW && Math.abs(cell.y) - cell.h / 2 < ringH;
+            const besideTable = Math.abs(cell.x) - cell.w / 2 < storiesLevels.offsetWidth / 2 + vw * .09
+                && Math.abs(cell.y) - cell.h / 2 < storiesLevels.offsetHeight / 2 + vh * .07;
+            thumb.dataset.inner = besideText ? "1" : "";
+            thumb.dataset.wide = !besideText && besideTable ? "1" : "";
+        });
+    }
+
+    function setStoriesChart(progress) {
+        storiesSegs.forEach(seg => {
+            const value = Number(seg.dataset.value) * progress;
+            seg.style.width = `${value}%`;
+            seg.querySelector("b").textContent = `${Math.round(value)}%`;
+        });
+    }
+
+    function storiesChartT(progress) {
+        const start = 0.18;
+        const end = 0.34;
+        return Math.min(1, Math.max(0, (progress - start) / (end - start)));
+    }
+
+    function storiesChartCoverThumbs() {
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        const halfW = Math.min(vw * .72, 1180) / 2 + vw * .04;
+        const halfH = vh * .28;
+        return storiesThumbs.filter(thumb => {
+            if (thumb.dataset.inner === "1") return true;
+            const x = Math.abs(Number(thumb.dataset.x));
+            const y = Math.abs(Number(thumb.dataset.y));
+            return x - Number(thumb.dataset.w) / 2 < halfW && y - Number(thumb.dataset.h) / 2 < halfH;
+        });
+    }
+
+    function storiesChartPassThumbs(chartY) {
+        const vw = window.innerWidth;
+        const halfW = Math.min(vw * .72, 1180) / 2 + vw * .03;
+        const halfH = (storiesChart.offsetHeight || window.innerHeight * .34) / 2 + window.innerHeight * .05;
+        return storiesThumbs.filter(thumb => {
+            const dx = Math.abs(Number(thumb.dataset.x));
+            const dy = Math.abs(Number(thumb.dataset.y) - chartY);
+            return dx - Number(thumb.dataset.w) / 2 < halfW && dy - Number(thumb.dataset.h) / 2 < halfH;
+        });
+    }
+
+    function storiesLevelsT(progress) {
+        const start = 0.5;
+        const end = 0.68;
+        return Math.min(1, Math.max(0, (progress - start) / (end - start)));
+    }
+
+    function storiesTopicsT(progress) {
+        const start = 0.72;
+        const end = 0.9;
+        return Math.min(1, Math.max(0, (progress - start) / (end - start)));
+    }
+
+    function storiesLevelsCoverThumbs() {
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        const halfW = Math.min(vw * .92, 1380) / 2 + vw * .02;
+        const halfH = vh * .46;
+        return storiesThumbs.filter(thumb => {
+            const x = Math.abs(Number(thumb.dataset.x));
+            const y = Math.abs(Number(thumb.dataset.y));
+            return x - Number(thumb.dataset.w) / 2 < halfW && y - Number(thumb.dataset.h) / 2 < halfH;
+        });
+    }
+
+    function storiesCoverAmount(thumb, chartT, levelsT, chartCover, levelsCover) {
+        return Math.max(chartCover.has(thumb) ? chartT : 0, levelsCover.has(thumb) ? levelsT : 0);
+    }
+
+    function storiesSideFlyThumbs(chartCover, levelsCover) {
+        const side = storiesThumbs.filter(thumb => !chartCover.has(thumb) && !levelsCover.has(thumb));
+        const pick = (list) => {
+            if (!list.length) return [];
+            const byY = [...list].sort((a, b) => Number(a.dataset.y) - Number(b.dataset.y));
+            if (byY.length <= 2) return [byY[0]];
+            const mid = byY[Math.floor((byY.length - 1) / 2)];
+            return [byY[0], mid, byY[byY.length - 1]];
+        };
+        return [
+            ...pick(side.filter(thumb => Number(thumb.dataset.x) < 0)),
+            ...pick(side.filter(thumb => Number(thumb.dataset.x) > 0))
+        ];
+    }
+
+    // 세 구간의 시작·끝은 storiesChartT / storiesLevelsT / storiesTopicsT에서 조절합니다.
+    function paintStoriesPanels(chartT, levelsT, topicsT = 0, thumbs = true) {
+        const shift = stories.clientHeight || window.innerHeight;
+        const travel = chartT + levelsT + topicsT;
+        const chartY = (1 - travel) * shift;
+        const levelsY = (1 - levelsT - topicsT) * shift;
+        const topicsY = (1 - topicsT) * shift;
+        const chartCover = new Set(storiesChartCoverThumbs());
+        const chartPass = new Set(chartT > 0.02 ? storiesChartPassThumbs(chartY) : []);
+        const levelsCover = new Set(storiesLevelsCoverThumbs());
+        const fly = new Set(storiesSideFlyThumbs(chartCover, levelsCover));
+        const clearT = Math.min(1, topicsT * 1.7);
+        gsap.set(storiesCopy, { y: -travel * shift, opacity: 1 });
+        gsap.set(storiesChart, {
+            xPercent: -50,
+            yPercent: -50,
+            x: 0,
+            y: chartY,
+            scale: 1,
+            opacity: 1,
+            visibility: Math.abs(chartY) < shift * 1.05 ? "visible" : "hidden"
+        });
+        gsap.set(storiesLevels, {
+            xPercent: -50,
+            yPercent: -50,
+            x: 0,
+            y: levelsY,
+            scale: 1,
+            opacity: 1,
+            visibility: levelsT > 0.001 && levelsY > -shift * 1.02 ? "visible" : "hidden"
+        });
+        gsap.set(storiesTopics, {
+            y: topicsY,
+            visibility: topicsT > 0.001 ? "visible" : "hidden"
+        });
+        gsap.set(storiesTopicReveals, { opacity: 1, y: 0 });
+        const ready = topicsT > 0.98;
+        storiesTopics.classList.toggle("is-ready", ready);
+        storiesTopics.setAttribute("aria-hidden", ready ? "false" : "true");
+        const slots = topicsT > 0.001 ? storiesEnsureCast() : [];
+        // 갤러리 등장/퇴장 트윈 중에는 슬롯에 사용 중인 썸네일을 해제하지 않습니다.
+        if (topicsT <= 0.001 && !switching) storiesReleaseCast();
+        if (!thumbs) return;
+        storiesThumbs.forEach(thumb => {
+            const castIndex = storiesCast.indexOf(thumb);
+            if (castIndex >= 0 && slots[castIndex]) {
+                const point = slots[castIndex];
+                const homeX = Number(thumb.dataset.x);
+                const homeY = Number(thumb.dataset.y);
+                const homeW = Number(thumb.dataset.w);
+                const homeH = Number(thumb.dataset.h);
+                gsap.set(thumb, {
+                    x: homeX + (point.x - homeX) * topicsT,
+                    y: homeY + (point.y + topicsY - homeY) * topicsT,
+                    width: homeW + (point.w - homeW) * topicsT,
+                    height: homeH + (point.h - homeH) * topicsT,
+                    skewY: Number(thumb.dataset.skew) * (1 - topicsT),
+                    rotation: 0,
+                    scale: 1,
+                    opacity: 1,
+                    borderRadius: 8 + 6 * topicsT,
+                    zIndex: 8
+                });
+                return;
+            }
+            if (fly.has(thumb)) {
+                const x = Number(thumb.dataset.x);
+                const y = Number(thumb.dataset.y);
+                const dir = Math.sign(x) || 1;
+                const yDir = Math.sign(y) || -1;
+                gsap.set(thumb, {
+                    x: x + dir * levelsT * window.innerWidth * .62,
+                    y: y + yDir * levelsT * window.innerHeight * .48,
+                    skewY: Number(thumb.dataset.skew) * (1 - levelsT),
+                    rotation: dir * levelsT * 11,
+                    opacity: 1 - clearT,
+                    scale: 1
+                });
+                return;
+            }
+            if (!chartCover.has(thumb) && !levelsCover.has(thumb) && !chartPass.has(thumb)) {
+                gsap.set(thumb, {
+                    x: Number(thumb.dataset.x),
+                    y: Number(thumb.dataset.y),
+                    skewY: Number(thumb.dataset.skew),
+                    rotation: 0,
+                    opacity: 1 - clearT,
+                    scale: 1
+                });
+                return;
+            }
+            const amount = Math.max(
+                storiesCoverAmount(thumb, chartT, levelsT, chartCover, levelsCover),
+                chartPass.has(thumb) ? 1 : 0,
+                clearT
+            );
+            // 가려지는 카드도 제자리로 되돌려, 이전 단계에서 남은 위치 오차가 그대로 보이지 않게 한다
+            gsap.set(thumb, {
+                x: Number(thumb.dataset.x),
+                y: Number(thumb.dataset.y),
+                opacity: 1 - amount,
+                scale: 1 - amount * 0.14,
+                rotation: 0
+            });
+        });
+        setStoriesChart(1);
+    }
+
+    function resetStories() {
+        storiesGalleryVisible = false;
+        storiesCast = [];
+        layoutStoriesScreen();
+        gsap.killTweensOf([storiesCopy, storiesHint, storiesChart, storiesLevels, storiesTopics, ...storiesTopicReveals, ...storiesThumbs]);
+        gsap.set(storiesCopy, { y: 0, scale: 1, opacity: 1 });
+        gsap.set(storiesChart, { opacity: 1, xPercent: -50, yPercent: -50, x: 0, y: window.innerHeight, scale: 1, visibility: "hidden" });
+        gsap.set(storiesLevels, { opacity: 1, xPercent: -50, yPercent: -50, x: 0, y: window.innerHeight, scale: 1, visibility: "hidden" });
+        gsap.set(storiesTopics, { visibility: "hidden" });
+        gsap.set(storiesTopicReveals, { opacity: 0, y: 16 });
+        storiesGallery.style.zIndex = "";
+        storiesLevels.style.zIndex = "";
+        storiesSlotCache = null;
+        storiesTopics.classList.remove("is-ready");
+        storiesTopics.setAttribute("aria-hidden", "true");
+        setStoriesTopic(0);
+        setStoriesChart(0);
+        gsap.set(storiesHint, { opacity: 1, y: 0 });
+        storiesThumbs.forEach(thumb => {
+            thumb.style.zIndex = "";
+            gsap.set(thumb, {
+                xPercent: -50,
+                yPercent: -50,
+                x: Number(thumb.dataset.x) * .35,
+                y: Number(thumb.dataset.y) * .35,
+                width: Number(thumb.dataset.w),
+                height: Number(thumb.dataset.h),
+                skewY: 0,
+                rotation: 0,
+                scale: .4,
+                opacity: 0,
+                borderRadius: 8
+            });
+        });
+    }
+
+    function showStoriesGallery() {
+        if (storiesGalleryVisible || switching) return;
+        storiesGalleryVisible = true;
+        switching = true;
+        if (storiesTl) storiesTl.kill();
+
+        storiesTl = gsap.timeline({
+            onComplete: () => {
+                switching = false;
+                storiesFollow();
+                if (storiesGalleryVisible) paintStoriesPanels(storiesChartT(storiesProgress), storiesLevelsT(storiesProgress), storiesTopicsT(storiesProgress));
+            }
+        });
+        storiesTl
+            .to(storiesCopy, { scale: .78, duration: 1.05, ease: "power3.inOut" }, 0)
+            .to(storiesThumbs, {
+                x: (_, thumb) => Number(thumb.dataset.x),
+                y: (_, thumb) => Number(thumb.dataset.y),
+                skewY: (_, thumb) => Number(thumb.dataset.skew),
+                rotation: 0,
+                scale: 1,
+                opacity: 1,
+                duration: .8,
+                ease: "power3.out",
+                stagger: { amount: .7 }
+            }, .05);
+    }
+
+    function hideStoriesGallery() {
+        if (!storiesGalleryVisible || switching) return;
+        switching = true;
+        if (storiesTl) storiesTl.kill();
+        paintStoriesPanels(0, 0);
+
+        storiesTl = gsap.timeline({
+            onComplete: () => {
+                storiesGalleryVisible = false;
+                switching = false; storiesFollow();
+            }
+        });
+        storiesTl
+            .to(storiesThumbs, {
+                x: (_, thumb) => Number(thumb.dataset.x) * .35,
+                y: (_, thumb) => Number(thumb.dataset.y) * .35,
+                skewY: 0,
+                scale: .4,
+                opacity: 0,
+                duration: .5,
+                ease: "power3.in",
+                stagger: { amount: .35, from: "end" }
+            })
+            .to(storiesCopy, { scale: 1, duration: .55, ease: "power3.out" }, "-=.3");
+    }
+
+    // 소개 페이지 '동화 주제별 구성'의 편수, 작품, 썸네일
+    const storiesTopicData = [
+        { name: "세계명작", count: "1,542", lines: ["오래 사랑받아 온 이야기들을", "영어 동화로 만나보세요."], stories: [
+            { title: "피터 래빗", src: "https://img.littlefox.co.kr/static/contents/series/FS0087/featured.jpg" },
+            { title: "미녀와 야수", src: "https://img.littlefox.co.kr/static/contents/series/FS0176/featured.jpg" },
+            { title: "벨벳 토끼", src: "https://img.littlefox.co.kr/static/contents/series/FS0126/featured.jpg" },
+            { title: "버드나무에 부는 바람", src: "https://img.littlefox.co.kr/static/contents/series/FS0046/featured.jpg" },
+            { title: "행복한 왕자", src: "https://img.littlefox.co.kr/static/contents/series/FS0181/featured.jpg" },
+            { title: "홍길동전", src: "https://img.littlefox.co.kr/static/contents/series/FS0153/featured.jpg" },
+            { title: "가벼운 공주", src: "https://img.littlefox.co.kr/static/contents/series/FS0113/featured.jpg" },
+            { title: "엄지공주", src: "https://img.littlefox.co.kr/static/contents/series/FS0044/featured.jpg" },
+            { title: "소원 들어주는 우물", src: "https://img.littlefox.co.kr/static/contents/series/FS0039/featured.jpg" },
+            { title: "닥터 두리틀", src: "https://img.littlefox.co.kr/static/contents/series/FS0028/featured.jpg" },
+            { title: "삼국지", src: "https://img.littlefox.co.kr/static/contents/series/FS0182/featured.jpg" },
+            { title: "서유기", src: "https://img.littlefox.co.kr/static/contents/series/FS0078/featured.jpg" },
+            { title: "이상한 나라의 앨리스", src: "https://img.littlefox.co.kr/static/contents/series/FS0106/featured.jpg" },
+            { title: "정글북", src: "https://img.littlefox.co.kr/static/contents/series/FS0097/featured.jpg" },
+            { title: "마법에 걸린 성", src: "https://img.littlefox.co.kr/static/contents/series/FS0069/featured.jpg" },
+            { title: "걸리버 여행기", src: "https://img.littlefox.co.kr/static/contents/series/FS0041/featured.jpg" },
+            { title: "플란더스의 개", src: "https://img.littlefox.co.kr/static/contents/series/FS0038/featured.jpg" },
+            { title: "기찻길 옆 아이들", src: "https://img.littlefox.co.kr/static/contents/series/FS0030/featured.jpg" },
+            { title: "피노키오", src: "https://img.littlefox.co.kr/static/contents/series/FS0029/featured.jpg" },
+            { title: "하이디", src: "https://img.littlefox.co.kr/static/contents/series/FS0035/featured.jpg" },
+            { title: "인어공주", src: "https://img.littlefox.co.kr/static/contents/series/FS0013/featured.jpg" },
+            { title: "크리스마스 캐럴", src: "https://img.littlefox.co.kr/static/contents/series/FS0174/featured.jpg" },
+            { title: "왕자와 거지", src: "https://img.littlefox.co.kr/static/contents/series/FS0152/featured.jpg" },
+            { title: "소공자", src: "https://img.littlefox.co.kr/static/contents/series/FS0122/featured.jpg" },
+            { title: "폴리아나", src: "https://img.littlefox.co.kr/static/contents/series/FS0116/featured.jpg" },
+            { title: "키다리 아저씨", src: "https://img.littlefox.co.kr/static/contents/series/FS0103/featured.jpg" },
+            { title: "피터 팬", src: "https://img.littlefox.co.kr/static/contents/series/FS0025/featured.jpg" },
+            { title: "소공녀", src: "https://img.littlefox.co.kr/static/contents/series/FS0079/featured.jpg" },
+            { title: "비밀의 화원", src: "https://img.littlefox.co.kr/static/contents/series/FS0051/featured.jpg" },
+            { title: "블랙 뷰티", src: "https://img.littlefox.co.kr/static/contents/series/FS0049/featured.jpg" },
+            { title: "오즈의 마법사", src: "https://img.littlefox.co.kr/static/contents/series/FS0031/featured.jpg" },
+            { title: "톰 소여의 모험", src: "https://img.littlefox.co.kr/static/contents/series/FS0032/featured.jpg" },
+            { title: "스위스의 로빈슨 가족", src: "https://img.littlefox.co.kr/static/contents/series/FS0072/featured.jpg" },
+            { title: "80일간의 세계일주", src: "https://img.littlefox.co.kr/static/contents/series/FS0037/featured.jpg" },
+            { title: "안데르센 & 다른 작가 동화", src: "https://img.littlefox.co.kr/static/contents/series/FS0132/featured.jpg" },
+            { title: "작은 신사들", src: "https://img.littlefox.co.kr/static/contents/series/FS0108/featured.jpg" },
+            { title: "허클베리 핀의 모험", src: "https://img.littlefox.co.kr/static/contents/series/FS0026/featured.jpg" },
+            { title: "빨간 머리 앤", src: "https://img.littlefox.co.kr/static/contents/series/FS0033/featured.jpg" },
+            { title: "보물섬", src: "https://img.littlefox.co.kr/static/contents/series/FS0043/featured.jpg" },
+            { title: "작은 아씨들", src: "https://img.littlefox.co.kr/static/contents/series/FS0040/featured.jpg" },
+            { title: "셜록 홈즈", src: "https://img.littlefox.co.kr/static/contents/series/FS0022/featured.jpg" },
+            { title: "왕자와 거지", src: "https://img.littlefox.co.kr/static/contents/series/FS0015/featured.jpg" },
+            { title: "올리버 트위스트", src: "https://img.littlefox.co.kr/static/contents/series/FS0058/featured.jpg" },
+            { title: "늑대개 화이트팽", src: "https://img.littlefox.co.kr/static/contents/series/FS0082/featured.jpg" },
+            { title: "오스카 와일드", src: "https://img.littlefox.co.kr/static/contents/series/FS0021/featured.jpg" },
+            { title: "제인 에어", src: "https://img.littlefox.co.kr/static/contents/series/FS0061/featured.jpg" },
+            { title: "괴도 루팡", src: "https://img.littlefox.co.kr/static/contents/series/FS0020/featured.jpg" },
+            { title: "셰익스피어", src: "https://img.littlefox.co.kr/static/contents/series/FS0019/featured.jpg" },
+            { title: "오페라의 유령", src: "https://img.littlefox.co.kr/static/contents/series/FS0115/featured.jpg" },
+            { title: "레 미제라블", src: "https://img.littlefox.co.kr/static/contents/series/FS0076/featured.jpg" },
+            { title: "위대한 유산", src: "https://img.littlefox.co.kr/static/contents/series/FS0052/featured.jpg" },
+            { title: "그리스 신화", src: "https://img.littlefox.co.kr/static/contents/series/FS0017/featured.jpg" },
+            { title: "해저 2만리", src: "https://img.littlefox.co.kr/static/contents/series/FS0068/featured.jpg" },
+            { title: "오 헨리", src: "https://img.littlefox.co.kr/static/contents/series/FS0018/featured.jpg" },
+            { title: "드라큘라", src: "https://img.littlefox.co.kr/static/contents/series/FS0016/featured.jpg" }
+        ] },
+        { name: "전래동화·공주", count: "296", lines: ["오래 전해 온 이야기와 공주 이야기를", "영어 동화로 만나보세요."], stories: [
+            { title: "라푼젤", src: "https://img.littlefox.co.kr/static/contents/series/FS0125/featured.jpg" },
+            { title: "장화 신은 고양이", src: "https://img.littlefox.co.kr/static/contents/series/FS0105/featured.jpg" },
+            { title: "잭과 콩나무", src: "https://img.littlefox.co.kr/static/contents/series/FS0107/featured.jpg" },
+            { title: "신데렐라", src: "https://img.littlefox.co.kr/static/contents/series/FS0100/featured.jpg" },
+            { title: "백설공주와 일곱 난쟁이", src: "https://img.littlefox.co.kr/static/contents/series/FS0101/featured.jpg" },
+            { title: "전래동화 1", src: "https://img.littlefox.co.kr/static/contents/series/FS0134/featured.jpg" },
+            { title: "이솝우화", src: "https://img.littlefox.co.kr/static/contents/series/FS0131/featured.jpg" },
+            { title: "알라딘", src: "https://img.littlefox.co.kr/static/contents/series/FS0045/featured.jpg" },
+            { title: "로빈 후드의 모험", src: "https://img.littlefox.co.kr/static/contents/series/FS0099/featured.jpg" },
+            { title: "전래동화 2", src: "https://img.littlefox.co.kr/static/contents/series/FS0135/featured.jpg" },
+            { title: "미녀와 야수", src: "https://img.littlefox.co.kr/static/contents/series/FS0176/featured.jpg" },
+            { title: "가벼운 공주", src: "https://img.littlefox.co.kr/static/contents/series/FS0113/featured.jpg" },
+            { title: "엄지공주", src: "https://img.littlefox.co.kr/static/contents/series/FS0044/featured.jpg" },
+            { title: "인어공주", src: "https://img.littlefox.co.kr/static/contents/series/FS0013/featured.jpg" }
+        ] },
+        { name: "판타지·공상과학", count: "1,200", lines: ["상상 속 세계와 신기한 과학을", "영어 동화로 만나보세요."], stories: [
+            { title: "제인과 핍의 달콤한 모험", src: "https://img.littlefox.co.kr/static/contents/series/FS0179/featured.jpg" },
+            { title: "옛날이야기 마법 헛간", src: "https://img.littlefox.co.kr/static/contents/series/FS0123/featured.jpg" },
+            { title: "우주 순찰대", src: "https://img.littlefox.co.kr/static/contents/series/FS0104/featured.jpg" },
+            { title: "매직 마커", src: "https://img.littlefox.co.kr/static/contents/series/FS0012/featured.jpg" },
+            { title: "슈퍼히어로 로봇", src: "https://img.littlefox.co.kr/static/contents/series/FS0170/featured.jpg" },
+            { title: "벨벳 토끼", src: "https://img.littlefox.co.kr/static/contents/series/FS0126/featured.jpg" },
+            { title: "생일 요정", src: "https://img.littlefox.co.kr/static/contents/series/FS0114/featured.jpg" },
+            { title: "마법사와 고양이", src: "https://img.littlefox.co.kr/static/contents/series/FS0083/featured.jpg" },
+            { title: "대니의 모험", src: "https://img.littlefox.co.kr/static/contents/series/FS0034/featured.jpg" },
+            { title: "소원 들어주는 우물", src: "https://img.littlefox.co.kr/static/contents/series/FS0039/featured.jpg" },
+            { title: "이상한 나라의 앨리스", src: "https://img.littlefox.co.kr/static/contents/series/FS0106/featured.jpg" },
+            { title: "마법에 걸린 성", src: "https://img.littlefox.co.kr/static/contents/series/FS0069/featured.jpg" },
+            { title: "알라딘", src: "https://img.littlefox.co.kr/static/contents/series/FS0045/featured.jpg" },
+            { title: "지구에 온 앨리", src: "https://img.littlefox.co.kr/static/contents/series/FS0117/featured.jpg" },
+            { title: "몬스터 아카데미", src: "https://img.littlefox.co.kr/static/contents/series/FS0086/featured.jpg" },
+            { title: "피터 팬", src: "https://img.littlefox.co.kr/static/contents/series/FS0025/featured.jpg" },
+            { title: "오즈의 마법사", src: "https://img.littlefox.co.kr/static/contents/series/FS0031/featured.jpg" },
+            { title: "레드 매직", src: "https://img.littlefox.co.kr/static/contents/series/FS0059/featured.jpg" },
+            { title: "올림픽 챔피언", src: "https://img.littlefox.co.kr/static/contents/series/FS0077/featured.jpg" },
+            { title: "해저 2만리", src: "https://img.littlefox.co.kr/static/contents/series/FS0068/featured.jpg" }
+        ] },
+        { name: "슈퍼히어로·모험", count: "1,033", lines: ["용감한 영웅과 신나는 모험을", "영어 동화로 만나보세요."], stories: [
+            { title: "슈퍼히어로 로봇", src: "https://img.littlefox.co.kr/static/contents/series/FS0170/featured.jpg" },
+            { title: "홍길동전", src: "https://img.littlefox.co.kr/static/contents/series/FS0153/featured.jpg" },
+            { title: "로켓걸", src: "https://img.littlefox.co.kr/static/contents/series/FS0065/featured.jpg" },
+            { title: "로켓걸의 갤럭시 스쿼드 모험", src: "https://img.littlefox.co.kr/static/contents/series/FS0120/featured.jpg" },
+            { title: "서유기", src: "https://img.littlefox.co.kr/static/contents/series/FS0078/featured.jpg" },
+            { title: "로켓걸의 서유기 모험", src: "https://img.littlefox.co.kr/static/contents/series/FS0110/featured.jpg" },
+            { title: "코라의 나침반", src: "https://img.littlefox.co.kr/static/contents/series/FS0124/featured.jpg" },
+            { title: "우주 순찰대", src: "https://img.littlefox.co.kr/static/contents/series/FS0104/featured.jpg" },
+            { title: "서부로 가다", src: "https://img.littlefox.co.kr/static/contents/series/FS0173/featured.jpg" },
+            { title: "대니의 모험", src: "https://img.littlefox.co.kr/static/contents/series/FS0034/featured.jpg" },
+            { title: "삼국지", src: "https://img.littlefox.co.kr/static/contents/series/FS0182/featured.jpg" },
+            { title: "데이지 두리틀", src: "https://img.littlefox.co.kr/static/contents/series/FS0175/featured.jpg" },
+            { title: "걸리버 여행기", src: "https://img.littlefox.co.kr/static/contents/series/FS0041/featured.jpg" },
+            { title: "피노키오", src: "https://img.littlefox.co.kr/static/contents/series/FS0029/featured.jpg" },
+            { title: "로빈 후드의 모험", src: "https://img.littlefox.co.kr/static/contents/series/FS0099/featured.jpg" },
+            { title: "톰 소여의 모험", src: "https://img.littlefox.co.kr/static/contents/series/FS0032/featured.jpg" },
+            { title: "스위스의 로빈슨 가족", src: "https://img.littlefox.co.kr/static/contents/series/FS0072/featured.jpg" },
+            { title: "80일간의 세계일주", src: "https://img.littlefox.co.kr/static/contents/series/FS0037/featured.jpg" },
+            { title: "허클베리 핀의 모험", src: "https://img.littlefox.co.kr/static/contents/series/FS0026/featured.jpg" },
+            { title: "보물섬", src: "https://img.littlefox.co.kr/static/contents/series/FS0043/featured.jpg" }
+        ] },
+        { name: "미스터리·탐정", count: "328", lines: ["수수께끼를 풀어 가는 이야기를", "영어 동화로 만나보세요."], stories: [
+            { title: "몬스터 아카데미", src: "https://img.littlefox.co.kr/static/contents/series/FS0086/featured.jpg" },
+            { title: "레모네이드 탐정단", src: "https://img.littlefox.co.kr/static/contents/series/FS0055/featured.jpg" },
+            { title: "셜록 홈즈", src: "https://img.littlefox.co.kr/static/contents/series/FS0022/featured.jpg" },
+            { title: "괴도 루팡", src: "https://img.littlefox.co.kr/static/contents/series/FS0020/featured.jpg" },
+            { title: "오페라의 유령", src: "https://img.littlefox.co.kr/static/contents/series/FS0115/featured.jpg" },
+            { title: "드라큘라", src: "https://img.littlefox.co.kr/static/contents/series/FS0016/featured.jpg" }
+        ] },
+        { name: "공룡·자동차·동물", count: "570", lines: ["좋아하는 공룡, 자동차, 동물을", "영어 동화로 만나보세요."], stories: [
+            { title: "공룡 친구들", src: "https://img.littlefox.co.kr/static/contents/series/FS0102/featured.jpg" },
+            { title: "공룡을 만나요", src: "https://img.littlefox.co.kr/static/contents/series/FS0177/featured.jpg" },
+            { title: "타이어타운스쿨", src: "https://img.littlefox.co.kr/static/contents/series/FS0084/featured.jpg" },
+            { title: "배트와 친구들", src: "https://img.littlefox.co.kr/static/contents/series/FS0056/featured.jpg" },
+            { title: "코라의 나침반", src: "https://img.littlefox.co.kr/static/contents/series/FS0124/featured.jpg" },
+            { title: "동물 친구들", src: "https://img.littlefox.co.kr/static/contents/series/FS0074/featured.jpg" },
+            { title: "야생동물 대모험", src: "https://img.littlefox.co.kr/static/contents/series/FS0180/featured.jpg" },
+            { title: "닥터 두리틀", src: "https://img.littlefox.co.kr/static/contents/series/FS0028/featured.jpg" },
+            { title: "정글북", src: "https://img.littlefox.co.kr/static/contents/series/FS0097/featured.jpg" },
+            { title: "블랙 뷰티", src: "https://img.littlefox.co.kr/static/contents/series/FS0049/featured.jpg" },
+            { title: "늑대개 화이트팽", src: "https://img.littlefox.co.kr/static/contents/series/FS0082/featured.jpg" },
+            { title: "땅에 사는 동물", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00041/featured.jpg" },
+            { title: "물에 사는 동물", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00042/featured.jpg" },
+            { title: "곤충 & 기타", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00043/featured.jpg" }
+        ] },
+        { name: "가족·이웃·우정", count: "1,247", lines: ["가족과 친구 이야기를", "영어 동화로 만나보세요."], stories: [
+            { title: "샘과 강아지 럭키", src: "https://img.littlefox.co.kr/static/contents/series/FS0014/featured.jpg" },
+            { title: "개구쟁이 리키", src: "https://img.littlefox.co.kr/static/contents/series/FS0036/featured.jpg" },
+            { title: "카터 패밀리", src: "https://img.littlefox.co.kr/static/contents/series/FS0067/featured.jpg" },
+            { title: "하나의 앨범", src: "https://img.littlefox.co.kr/static/contents/series/FS0027/featured.jpg" },
+            { title: "놀라운 발명가 이기", src: "https://img.littlefox.co.kr/static/contents/series/FS0066/featured.jpg" },
+            { title: "윌로우크릭 쌍둥이", src: "https://img.littlefox.co.kr/static/contents/series/FS0048/featured.jpg" },
+            { title: "기찻길 옆 아이들", src: "https://img.littlefox.co.kr/static/contents/series/FS0030/featured.jpg" },
+            { title: "작은 신사들", src: "https://img.littlefox.co.kr/static/contents/series/FS0108/featured.jpg" },
+            { title: "작은 아씨들", src: "https://img.littlefox.co.kr/static/contents/series/FS0040/featured.jpg" },
+            { title: "가족", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00024/featured.jpg" },
+            { title: "이웃", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00025/featured.jpg" },
+            { title: "안전 & 기타", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00026/featured.jpg" },
+            { title: "안녕 컵케이크!", src: "https://img.littlefox.co.kr/static/contents/series/FS0172/featured.jpg" },
+            { title: "공룡 친구들", src: "https://img.littlefox.co.kr/static/contents/series/FS0102/featured.jpg" },
+            { title: "배트와 친구들", src: "https://img.littlefox.co.kr/static/contents/series/FS0056/featured.jpg" },
+            { title: "버드와 킵의 하루", src: "https://img.littlefox.co.kr/static/contents/series/FS0064/featured.jpg" },
+            { title: "말하는 강아지 네로", src: "https://img.littlefox.co.kr/static/contents/series/FS0183/featured.jpg" },
+            { title: "사우스 스트릿 스쿨", src: "https://img.littlefox.co.kr/static/contents/series/FS0054/featured.jpg" },
+            { title: "버드나무에 부는 바람", src: "https://img.littlefox.co.kr/static/contents/series/FS0046/featured.jpg" },
+            { title: "에버그린 캠프", src: "https://img.littlefox.co.kr/static/contents/series/FS0178/featured.jpg" },
+            { title: "하이디", src: "https://img.littlefox.co.kr/static/contents/series/FS0035/featured.jpg" },
+            { title: "지구에 온 앨리", src: "https://img.littlefox.co.kr/static/contents/series/FS0117/featured.jpg" },
+            { title: "빨간 머리 앤", src: "https://img.littlefox.co.kr/static/contents/series/FS0033/featured.jpg" },
+            { title: "우정", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00027/featured.jpg" }
+        ] },
+        { name: "인물·역사", count: "371", lines: ["사람의 삶과 역사 속 이야기를", "영어 동화로 만나보세요."], stories: [
+            { title: "역사 속의 슈퍼스타", src: "https://img.littlefox.co.kr/static/contents/series/FS0109/featured.jpg" },
+            { title: "뉴스 속의 인물들", src: "https://img.littlefox.co.kr/static/contents/series/FS0075/featured.jpg" },
+            { title: "과학자 & 발명가", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00028/featured.jpg" },
+            { title: "기업가 & 선구자", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00029/featured.jpg" },
+            { title: "예술가 & 작가", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00030/featured.jpg" },
+            { title: "환경 & 인권 운동가", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00031/featured.jpg" },
+            { title: "지도자", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00032/featured.jpg" },
+            { title: "사진 여행: 역사 속으로", src: "https://img.littlefox.co.kr/static/contents/series/FS0042/featured.jpg" },
+            { title: "할아버지의 역사 이야기", src: "https://img.littlefox.co.kr/static/contents/series/FS0050/featured.jpg" },
+            { title: "나의 삶: 역사 속의 직업들", src: "https://img.littlefox.co.kr/static/contents/series/FS0023/featured.jpg" },
+            { title: "세계를 뒤흔든 재난", src: "https://img.littlefox.co.kr/static/contents/series/FS0063/featured.jpg" },
+            { title: "세계 역사", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00033/featured.jpg" },
+            { title: "문화 역사", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00034/featured.jpg" }
+        ] },
+        { name: "과학·자연·예술·문화", count: "254", lines: ["과학, 자연, 예술과 문화를", "영어 동화로 만나보세요."], stories: [
+            { title: "큐티의 과학 모험", src: "https://img.littlefox.co.kr/static/contents/series/FS0047/featured.jpg" },
+            { title: "지구 & 우주", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00035/featured.jpg" },
+            { title: "기술", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00036/featured.jpg" },
+            { title: "인체 & 건강", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00037/featured.jpg" },
+            { title: "날씨 & 계절", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00038/featured.jpg" },
+            { title: "환경", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00039/featured.jpg" },
+            { title: "식물", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00040/featured.jpg" },
+            { title: "놀라운 세계 명소", src: "https://img.littlefox.co.kr/static/contents/series/FS0057/featured.jpg" },
+            { title: "유럽 & 아프리카", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00050/featured.jpg" },
+            { title: "아시아 & 아메리카", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00051/featured.jpg" },
+            { title: "스포트라이트", src: "https://img.littlefox.co.kr/static/contents/series/FS0098/featured.jpg" },
+            { title: "예술", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00047/featured.jpg" },
+            { title: "문화", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00048/featured.jpg" },
+            { title: "명절 & 기념일", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00049/featured.jpg" }
+        ] },
+        { name: "파닉스·읽기 학습", count: "471", lines: ["소리와 글자를 익히는 이야기를", "영어 동화로 만나보세요."], stories: [
+            { title: "ABC 북", src: "https://img.littlefox.co.kr/static/contents/series/FS0070/featured.jpg" },
+            { title: "워드 패밀리", src: "https://img.littlefox.co.kr/static/contents/series/FS0071/featured.jpg" },
+            { title: "제인과 핍의 달콤한 모험", src: "https://img.littlefox.co.kr/static/contents/series/FS0179/featured.jpg" },
+            { title: "레터팀", src: "https://img.littlefox.co.kr/static/contents/series/FS0118/featured.jpg" },
+            { title: "파닉스 스토리 1", src: "https://img.littlefox.co.kr/static/contents/series/FS0111/featured.jpg" },
+            { title: "파닉스 스토리 2", src: "https://img.littlefox.co.kr/static/contents/series/FS0112/featured.jpg" },
+            { title: "블롭들", src: "https://img.littlefox.co.kr/static/contents/series/FS0127/featured.jpg" },
+            { title: "나는 어디에 있을까요?", src: "https://img.littlefox.co.kr/static/contents/series/FS0080/featured.jpg" },
+            { title: "나는 누구일까요?", src: "https://img.littlefox.co.kr/static/contents/series/FS0081/featured.jpg" },
+            { title: "초록 숲 친구들", src: "https://img.littlefox.co.kr/static/contents/series/FS0073/featured.jpg" },
+            { title: "나의 첫 영어책 1", src: "https://img.littlefox.co.kr/static/contents/series/FS0128/featured.jpg" },
+            { title: "나의 첫 영어책 2", src: "https://img.littlefox.co.kr/static/contents/series/FS0129/featured.jpg" },
+            { title: "나의 첫 영어책 3", src: "https://img.littlefox.co.kr/static/contents/series/FS0130/featured.jpg" }
+        ] },
+        { name: "생활영어", count: "353", lines: ["일상에서 쓰는 표현을", "영어 동화로 만나보세요."], stories: [
+            { title: "켈리 선생님반 아이들", src: "https://img.littlefox.co.kr/static/contents/series/FS0011/featured.jpg" },
+            { title: "옛날이야기 마법 헛간", src: "https://img.littlefox.co.kr/static/contents/series/FS0123/featured.jpg" },
+            { title: "개구쟁이 리키", src: "https://img.littlefox.co.kr/static/contents/series/FS0036/featured.jpg" },
+            { title: "매직 마커", src: "https://img.littlefox.co.kr/static/contents/series/FS0012/featured.jpg" },
+            { title: "하나의 앨범", src: "https://img.littlefox.co.kr/static/contents/series/FS0027/featured.jpg" }
+        ] },
+        { name: "기초 학습", count: "141", lines: ["처음 영어를 만나는 이야기를", "영어 동화로 만나보세요."], stories: [
+            { title: "숫자 & 시간", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00052/featured.jpg" },
+            { title: "모양 & 색깔", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00053/featured.jpg" },
+            { title: "동물", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00054/featured.jpg" },
+            { title: "음식 & 물건", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00055/featured.jpg" },
+            { title: "직업 & 장소", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00056/featured.jpg" },
+            { title: "신체 & 안전", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00057/featured.jpg" },
+            { title: "날씨 & 계절", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00058/featured.jpg" },
+            { title: "놀이 & 활동", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00059/featured.jpg" },
+            { title: "반대 & 비교", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00060/featured.jpg" },
+            { title: "가족 & 기타", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00061/featured.jpg" }
+        ] }
+    ];
+
+    // 주제 버튼·편수·작품 제목은 storiesTopicData만 쓴다
+    storiesTopics.querySelector(".stories-topics-chips").replaceChildren(...storiesTopicData.map((topic, index) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = topic.name;
+        if (!index) button.classList.add("is-active");
+        button.setAttribute("aria-pressed", index ? "false" : "true");
+        return button;
+    }));
+    storiesTopicButtons = [...storiesTopics.querySelectorAll(".stories-topics-chips button")];
+    setStoriesTopic(0);
+
+    function storiesVisibleStories() {
+        const stories = storiesTopicData[storiesTopicIndex].stories;
+        return storiesTopicLabels.map((_, labelIndex) => stories[(storiesTopicOffset + labelIndex) % stories.length]);
+    }
+
+    function applyStoriesTopicSlides(animate) {
+        const visible = storiesVisibleStories();
+        storiesTopicLabels.forEach((label, labelIndex) => {
+            label.textContent = visible[labelIndex].title;
+        });
+        if (!storiesCast.length) return;
+        storiesCast.forEach((thumb, thumbIndex) => {
+            thumb.src = visible[thumbIndex].src;
+        });
+        if (animate) gsap.fromTo(storiesCast, { opacity: .2 }, { opacity: 1, duration: .35, overwrite: "auto" });
+    }
+
+    function setStoriesTopic(index) {
+        const topic = storiesTopicData[index];
+        if (!topic) return;
+        storiesTopicIndex = index;
+        storiesTopicOffset = 0;
+        storiesTopicButtons.forEach((button, buttonIndex) => {
+            const active = buttonIndex === index;
+            button.classList.toggle("is-active", active);
+            button.setAttribute("aria-pressed", active ? "true" : "false");
+        });
+        storiesTopicName.textContent = topic.name;
+        storiesTopicCount.textContent = topic.count;
+        storiesTopicDesc.replaceChildren();
+        topic.lines.forEach((line, lineIndex) => {
+            if (lineIndex) storiesTopicDesc.append(document.createElement("br"));
+            storiesTopicDesc.append(line);
+        });
+        applyStoriesTopicSlides(storiesCast.length > 0);
+    }
+
+    function moveStoriesTopic(dir) {
+        const total = storiesTopicData[storiesTopicIndex].stories.length;
+        storiesTopicOffset = (storiesTopicOffset + dir + total) % total;
+        applyStoriesTopicSlides(true);
+    }
+
+    storiesTopics.querySelector(".stories-topics-chips").addEventListener("click", event => {
+        const button = event.target.closest("button");
+        if (!button || !storiesTopics.classList.contains("is-ready") || button.classList.contains("is-active")) return;
+        const index = storiesTopicButtons.indexOf(button);
+        if (index < 0) return;
+        setStoriesTopic(index);
+    });
+
+    storiesTopics.querySelector(".stories-topics-nav").addEventListener("click", event => {
+        const button = event.target.closest("button");
+        if (!button || !storiesTopics.classList.contains("is-ready")) return;
+        moveStoriesTopic(Number(button.dataset.dir));
+    });
+
+    function storiesSlotPoints() {
+        const root = stories.getBoundingClientRect();
+        const originX = root.left + root.width / 2;
+        const originY = root.top + root.height / 2;
+        return [...storiesTopics.querySelectorAll(".stories-slot-frame")].map(frame => {
+            const rect = frame.getBoundingClientRect();
+            return {
+                x: rect.left + rect.width / 2 - originX,
+                y: rect.top + rect.height / 2 - originY,
+                w: rect.width,
+                h: rect.height
+            };
+        });
+    }
+
+    let storiesSlotCache = null;
+
+    // 움직이기 전 슬롯 위치를 캐시합니다. 전환 중 좌표를 다시 재면 카드가 원래 자리로 튈 수 있습니다.
+    function storiesSettledSlots() {
+        if (storiesSlotCache && storiesSlotCache.length && storiesSlotCache[0].w > 2) return storiesSlotCache;
+        const y = gsap.getProperty(storiesTopics, "y");
+        gsap.set(storiesTopics, { visibility: "visible", y: 0 });
+        const points = storiesSlotPoints();
+        gsap.set(storiesTopics, { y: y || 0 });
+        if (!points.length || points[0].w < 2) return points;
+        storiesSlotCache = points;
+        return points;
+    }
+
+    // 별도 이미지를 복제하지 않고 갤러리 썸네일을 주제 슬롯에 재사용합니다.
+    function storiesEnsureCast() {
+        if (storiesCast.length) return storiesSettledSlots();
+        const points = storiesSettledSlots();
+        if (!points.length) return [];
+        const away = new Set(storiesSideFlyThumbs(new Set(storiesChartCoverThumbs()), new Set(storiesLevelsCoverThumbs())));
+        const targetY = points.reduce((sum, point) => sum + point.y, 0) / points.length;
+        storiesCast = storiesPickCast(points.length, targetY, storiesThumbs.filter(thumb => !away.has(thumb)));
+        applyStoriesTopicSlides(false);
+        return points;
+    }
+
+    function storiesReleaseCast() {
+        if (!storiesCast.length) return;
+        storiesCast.forEach(thumb => {
+            gsap.set(thumb, {
+                clearProps: "zIndex",
+                width: Number(thumb.dataset.w),
+                height: Number(thumb.dataset.h),
+                borderRadius: 8
+            });
+            if (thumb.dataset.src) thumb.src = thumb.dataset.src;
+        });
+        storiesCast = [];
+    }
+    function storiesPickCast(count, targetY, source) {
+        const visible = (source || storiesThumbs).filter(thumb => thumb.dataset.inner !== "1" && thumb.dataset.wide !== "1");
+        const pool = visible.length >= count ? visible : storiesThumbs;
+        const nearest = [...pool].sort((a, b) => {
+            const delta = Math.abs(Number(a.dataset.y) - targetY) - Math.abs(Number(b.dataset.y) - targetY);
+            return delta || Number(a.dataset.x) - Number(b.dataset.x);
+        }).slice(0, Math.max(count * 4, count));
+        nearest.sort((a, b) => Number(a.dataset.x) - Number(b.dataset.x));
+        if (nearest.length <= count) return nearest;
+        const picked = [];
+        const used = new Set();
+        for (let index = 0; index < count; index++) {
+            let at = Math.round((index * (nearest.length - 1)) / Math.max(count - 1, 1));
+            for (let guard = 0; used.has(at) && guard < nearest.length; guard++) at = (at + 1) % nearest.length;
+            if (used.has(at)) break;
+            used.add(at);
+            picked.push(nearest[at]);
+        }
+        return picked;
+    }
+
+    resetStories();
+
+    function storiesSplit(self) {
+        const total = self.end - self.start;
+        const extra = window.innerHeight * 1.2;
+        const main = Math.max(window.innerHeight, total - extra);
+        const y = self.progress * total;
+        return {
+            main: clamp(y / main, 0, 1),
+            exit: clamp((y - main) / extra, 0, 1)
+        };
+    }
+
+    function paintStoriesExit(exit) {
+        if (!storiesStage) return;
+        const iris = clamp(exit / STORIES_IRIS_END, 0, 1);
+        if (exit <= 0) {
+            gsap.set(storiesStage, { clearProps: "clipPath,opacity" });
+            gsap.set(stories, { backgroundColor: "#fff" });
+            storiesStage.style.pointerEvents = "";
+            return;
+        }
+        const radius = lerp(Math.hypot(window.innerWidth, window.innerHeight) * 0.5, 5, iris);
+        const ink = clamp(iris / 0.18, 0, 1);
+        gsap.set(storiesStage, {
+            clipPath: `circle(${radius}px at 50% 50%)`,
+            opacity: iris >= 0.98 ? 0 : 1
+        });
+        gsap.set(stories, {
+            backgroundColor: gsap.utils.interpolate("#ffffff", "#111111", ink)
+        });
+        storiesStage.style.pointerEvents = "none";
+    }
+
+    function syncStoriesScroll(self) {
+        const split = storiesSplit(self);
+        storiesProgress = split.main;
+        if (!storiesGalleryArmed && storiesScrolledIn(self) >= STORIES_GALLERY_SCROLL) {
+            storiesGalleryArmed = true;
+        }
+        const galleryIntro = !storiesGalleryVisible || switching;
+        if (storiesGalleryArmed && storiesChartT(storiesProgress) > 0 && galleryIntro) {
+            settleStoriesGallery();
+        }
+        storiesFollow();
+        if (storiesGalleryArmed && (storiesGalleryVisible || switching)) {
+            paintStoriesPanels(storiesChartT(storiesProgress), storiesLevelsT(storiesProgress), storiesTopicsT(storiesProgress), !switching);
+        }
+        paintStoriesExit(split.exit);
+        placeScrollDotFromExit(split.exit);
+        paintScrollConnector();
+    }
+
+    if (!reduceMotion) {
+        const storiesTrigger = ScrollTrigger.create({
+            trigger: storiesScroll,
+            start: "top top",
+            end: "bottom bottom",
+            onLeaveBack: disarmStoriesGallery,
+            onUpdate: syncStoriesScroll
+        });
+        if (storiesTrigger.isActive) syncStoriesScroll(storiesTrigger);
+    }
+}
+
+// ============================================================================
+// 06. 동화에서 동요로: 선 그리기, LP, 흰 원 전환
+// ============================================================================
+// 동화·동요가 같은 점을 공유합니다. SVG 좌표를 화면 좌표로 바꿔 배치합니다.
 let scrollDrawActive = false;
 let scrollDrawProgress = 0;
 let scrollDrawHold = 0;
@@ -369,1066 +1273,6 @@ const scrollDrawSvg = document.querySelector(".scroll-draw");
 const scrollExitPath = document.querySelector(".scroll-exit__path");
 const scrollExitStem = document.querySelector(".scroll-exit__stem");
 const scrollOpen = document.querySelector(".scroll-open");
-const scrollBloom = document.querySelector(".scroll-open__bloom");
-
-if (stories && storiesScroll) {
-const storiesGallery = stories.querySelector(".stories-gallery");
-const storiesCopy = stories.querySelector(".stories-count");
-const storiesHint = stories.querySelector(".stories-count > span");
-const storiesChart = stories.querySelector(".stories-chart");
-const storiesLevels = stories.querySelector(".stories-levels");
-const storiesSegs = [...stories.querySelectorAll(".stories-seg")];
-const storiesTopics = stories.querySelector(".stories-topics");
-const storiesSlotRoot = storiesTopics.querySelector(".stories-topics-slots");
-const STORIES_SLOT_COUNT = 5;
-storiesSlotRoot.replaceChildren(...Array.from({ length: STORIES_SLOT_COUNT }, () => {
-    const slot = document.createElement("div");
-    slot.className = "stories-topics-slot";
-    const frame = document.createElement("div");
-    frame.className = "stories-slot-frame";
-    const label = document.createElement("p");
-    label.className = "stories-in";
-    slot.append(frame, label);
-    return slot;
-}));
-let storiesTopicButtons = [];
-const storiesTopicName = storiesTopics.querySelector(".stories-topics-copy h3");
-const storiesTopicCount = storiesTopics.querySelector(".stories-topics-count b");
-const storiesTopicDesc = storiesTopics.querySelector(".stories-topics-desc");
-const storiesTopicLabels = [...storiesTopics.querySelectorAll(".stories-topics-slot p")];
-const storiesTopicReveals = [...storiesTopics.querySelectorAll(".stories-in")];
-let storiesThumbs = [];
-let storiesCast = [];
-let storiesTopicIndex = 0;
-let storiesTopicOffset = 0;
-let storiesTl = null;
-let storiesStep = 0;
-let switching = false;
-let storiesWant = 0;
-let storiesGalleryArmed = false;
-let storiesProgress = 0;
-let storiesTopicExit = false;
-let storiesHoldThumbs = null;
-
-// 제목(5,800편)이 보인 상태에서 휠 한 번 정도 내리면 썸네일이 나온다
-const STORIES_GALLERY_SCROLL = 40;
-
-function disarmStoriesGallery() {
-    storiesGalleryArmed = false;
-    if (!storiesWant && !storiesStep) return;
-    storiesWant = 0;
-    storiesFollow();
-}
-
-function storiesScrolledIn(self) {
-    return self.progress * (self.end - self.start);
-}
-
-// 빠른 스크롤은 등장 트윈을 기다리지 않고 썸네일을 제자리에 둔다
-function settleStoriesGallery() {
-    if (storiesTl) storiesTl.kill();
-    storiesStep = 1;
-    switching = false;
-    gsap.set(storiesCopy, { scale: 0.78 });
-    storiesThumbs.forEach((thumb) => {
-        gsap.set(thumb, {
-            xPercent: -50,
-            yPercent: -50,
-            x: Number(thumb.dataset.x),
-            y: Number(thumb.dataset.y),
-            skewY: Number(thumb.dataset.skew),
-            rotation: 0,
-            scale: 1,
-            opacity: 1
-        });
-    });
-}
-
-function storiesFollow() {
-    if (switching || storiesWant === storiesStep) return;
-    if (storiesWant > storiesStep) {
-        if (storiesStep === 0) showStoriesGallery();
-        else if (storiesStep === 1 && storiesWant >= 4) {
-            paintStoriesPanels(1, 1);
-            storiesStep = 3;
-            showStoriesTopics();
-        }
-        else if (storiesStep === 3) showStoriesTopics();
-    } else if (storiesStep === 4) hideStoriesTopics();
-    else if (storiesStep === 3) {
-        storiesStep = 1;
-        paintStoriesPanels(storiesChartT(storiesProgress), storiesLevelsT(storiesProgress));
-        storiesFollow();
-    }
-    else if (storiesStep === 1) hideStoriesGallery();
-}
-
-// ===== 섹션 5 =====
-// featured.jpg 원본 184x123 비율 그대로 둬야 잘리지 않는다
-const STORIES_RATIO = 184 / 123;
-const storiesIds = [
-    ...range(11, 61), ...range(63, 87), ...range(97, 153), ...range(170, 183)
-];
-
-function range(from, to) {
-    return Array.from({ length: to - from + 1 }, (_, i) => from + i);
-}
-
-// 바깥 열일수록 크고 더 기울여 곡면처럼 보이게 한다. 같은 열은 같은 기울기라 서로 겹치지 않는다
-function layoutStoriesScreen() {
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-    const gap = Math.max(8, vw * .006);
-    const baseWidth = vw * .118;
-    const growth = .085;
-
-    const columns = [{ col: 0, x: 0, w: baseWidth }];
-    for (const side of [-1, 1]) {
-        let edge = baseWidth / 2;
-        for (let k = 1; edge < vw / 2; k++) {
-            const w = baseWidth * (1 + growth * k);
-            const x = edge + gap + w / 2;
-            columns.push({ col: side * k, x: side * x, w });
-            edge = x + w / 2;
-        }
-    }
-
-    const holeW = storiesCopy.offsetWidth * .78 / 2 + vw * .025;
-    const holeH = storiesCopy.offsetHeight * .78 / 2 + vh * .035;
-    const cells = [];
-    columns.forEach(({ col, x, w }) => {
-        const h = w / STORIES_RATIO;
-        const pitch = h + gap;
-        const rows = Math.ceil((vh / 2 + h) / pitch);
-        for (let row = -rows; row <= rows; row++) {
-            const y = row * pitch;
-            if (Math.abs(x) - w / 2 < holeW && Math.abs(y) - h / 2 < holeH) continue;
-            if (Math.abs(y) - h / 2 > vh / 2) continue;
-            cells.push({ col, x, y, w, h });
-        }
-    });
-    cells.sort((a, b) => Math.hypot(a.x, a.y * 1.4) - Math.hypot(b.x, b.y * 1.4));
-
-    if (storiesThumbs.length !== cells.length) {
-        storiesGallery.replaceChildren();
-        storiesThumbs = cells.map((_, index) => {
-            const thumb = document.createElement("img");
-            const id = storiesIds[index % storiesIds.length];
-            thumb.className = "stories-thumb";
-            thumb.alt = "";
-            thumb.src = `https://img.littlefox.co.kr/static/contents/series/FS${String(id).padStart(4, "0")}/featured.jpg`;
-            thumb.dataset.src = thumb.src;
-            storiesGallery.append(thumb);
-            return thumb;
-        });
-    }
-
-    cells.forEach((cell, index) => {
-        const thumb = storiesThumbs[index];
-        thumb.style.width = `${cell.w}px`;
-        thumb.style.height = `${cell.h}px`;
-        thumb.dataset.x = cell.x;
-        thumb.dataset.y = cell.y;
-        thumb.dataset.w = cell.w;
-        thumb.dataset.h = cell.h;
-        thumb.dataset.skew = Math.sign(cell.col) * Math.min(Math.abs(cell.col) * 1.8, 9);
-        const ringW = holeW + baseWidth * .72;
-        const ringH = holeH + baseWidth / STORIES_RATIO * .85;
-        const besideText = Math.abs(cell.x) - cell.w / 2 < ringW && Math.abs(cell.y) - cell.h / 2 < ringH;
-        const besideTable = Math.abs(cell.x) - cell.w / 2 < storiesLevels.offsetWidth / 2 + vw * .09
-            && Math.abs(cell.y) - cell.h / 2 < storiesLevels.offsetHeight / 2 + vh * .07;
-        thumb.dataset.inner = besideText ? "1" : "";
-        thumb.dataset.wide = !besideText && besideTable ? "1" : "";
-    });
-}
-
-function setStoriesChart(progress) {
-    storiesSegs.forEach(seg => {
-        const value = Number(seg.dataset.value) * progress;
-        seg.style.width = `${value}%`;
-        seg.querySelector("b").textContent = `${Math.round(value)}%`;
-    });
-}
-
-function storiesChartT(progress) {
-    const start = 0.18;
-    const end = 0.34;
-    return Math.min(1, Math.max(0, (progress - start) / (end - start)));
-}
-
-function storiesChartCoverThumbs() {
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-    const halfW = Math.min(vw * .72, 1180) / 2 + vw * .04;
-    const halfH = vh * .28;
-    return storiesThumbs.filter(thumb => {
-        if (thumb.dataset.inner === "1") return true;
-        const x = Math.abs(Number(thumb.dataset.x));
-        const y = Math.abs(Number(thumb.dataset.y));
-        return x - Number(thumb.dataset.w) / 2 < halfW && y - Number(thumb.dataset.h) / 2 < halfH;
-    });
-}
-
-function storiesChartPassThumbs(chartY) {
-    const vw = window.innerWidth;
-    const halfW = Math.min(vw * .72, 1180) / 2 + vw * .03;
-    const halfH = (storiesChart.offsetHeight || window.innerHeight * .34) / 2 + window.innerHeight * .05;
-    return storiesThumbs.filter(thumb => {
-        const dx = Math.abs(Number(thumb.dataset.x));
-        const dy = Math.abs(Number(thumb.dataset.y) - chartY);
-        return dx - Number(thumb.dataset.w) / 2 < halfW && dy - Number(thumb.dataset.h) / 2 < halfH;
-    });
-}
-
-function storiesLevelsT(progress) {
-    const start = 0.5;
-    const end = 0.68;
-    return Math.min(1, Math.max(0, (progress - start) / (end - start)));
-}
-
-function storiesTopicsT(progress) {
-    const start = 0.72;
-    const end = 0.9;
-    return Math.min(1, Math.max(0, (progress - start) / (end - start)));
-}
-
-function storiesLevelsCoverThumbs() {
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-    const halfW = Math.min(vw * .92, 1380) / 2 + vw * .02;
-    const halfH = vh * .46;
-    return storiesThumbs.filter(thumb => {
-        const x = Math.abs(Number(thumb.dataset.x));
-        const y = Math.abs(Number(thumb.dataset.y));
-        return x - Number(thumb.dataset.w) / 2 < halfW && y - Number(thumb.dataset.h) / 2 < halfH;
-    });
-}
-
-function storiesCoverAmount(thumb, chartT, levelsT, chartCover, levelsCover) {
-    return Math.max(chartCover.has(thumb) ? chartT : 0, levelsCover.has(thumb) ? levelsT : 0);
-}
-
-function storiesSideFlyThumbs(chartCover, levelsCover) {
-    const side = storiesThumbs.filter(thumb => !chartCover.has(thumb) && !levelsCover.has(thumb));
-    const pick = (list) => {
-        if (!list.length) return [];
-        const byY = [...list].sort((a, b) => Number(a.dataset.y) - Number(b.dataset.y));
-        if (byY.length <= 2) return [byY[0]];
-        const mid = byY[Math.floor((byY.length - 1) / 2)];
-        return [byY[0], mid, byY[byY.length - 1]];
-    };
-    return [
-        ...pick(side.filter(thumb => Number(thumb.dataset.x) < 0)),
-        ...pick(side.filter(thumb => Number(thumb.dataset.x) > 0))
-    ];
-}
-
-function storiesThumbAmount(thumb, chartT, levelsT, chartCover, levelsCover, fly) {
-    if (chartCover.has(thumb) || levelsCover.has(thumb)) {
-        return storiesCoverAmount(thumb, chartT, levelsT, chartCover, levelsCover);
-    }
-    return fly && fly.has(thumb) ? levelsT : 0;
-}
-
-function storiesPlaceThumb(thumb, amount) {
-    gsap.set(thumb, {
-        xPercent: -50,
-        yPercent: -50,
-        x: Number(thumb.dataset.x),
-        y: Number(thumb.dataset.y),
-        width: Number(thumb.dataset.w),
-        height: Number(thumb.dataset.h),
-        skewY: Number(thumb.dataset.skew),
-        scale: 1 - amount * 0.14,
-        opacity: 1 - amount,
-        borderRadius: 8
-    });
-}
-
-function paintStoriesPanels(chartT, levelsT, topicsT = 0, thumbs = true) {
-    const shift = stories.clientHeight || window.innerHeight;
-    const travel = chartT + levelsT + topicsT;
-    const chartY = (1 - travel) * shift;
-    const levelsY = (1 - levelsT - topicsT) * shift;
-    const topicsY = (1 - topicsT) * shift;
-    const chartCover = new Set(storiesChartCoverThumbs());
-    const chartPass = new Set(chartT > 0.02 ? storiesChartPassThumbs(chartY) : []);
-    const levelsCover = new Set(storiesLevelsCoverThumbs());
-    const fly = new Set(storiesSideFlyThumbs(chartCover, levelsCover));
-    const clearT = Math.min(1, topicsT * 1.7);
-    gsap.set(storiesCopy, { y: -travel * shift, opacity: 1 });
-    gsap.set(storiesChart, {
-        xPercent: -50,
-        yPercent: -50,
-        x: 0,
-        y: chartY,
-        scale: 1,
-        opacity: 1,
-        visibility: Math.abs(chartY) < shift * 1.05 ? "visible" : "hidden"
-    });
-    gsap.set(storiesLevels, {
-        xPercent: -50,
-        yPercent: -50,
-        x: 0,
-        y: levelsY,
-        scale: 1,
-        opacity: 1,
-        visibility: levelsT > 0.001 && levelsY > -shift * 1.02 ? "visible" : "hidden"
-    });
-    gsap.set(storiesTopics, {
-        y: topicsY,
-        visibility: topicsT > 0.001 ? "visible" : "hidden"
-    });
-    gsap.set(storiesTopicReveals, { opacity: 1, y: 0 });
-    const ready = topicsT > 0.98;
-    storiesTopics.classList.toggle("is-ready", ready);
-    storiesTopics.setAttribute("aria-hidden", ready ? "false" : "true");
-    const slots = topicsT > 0.001 ? storiesEnsureCast() : [];
-    // 전환 중(switching)에는 슬롯으로 날아가는 카드를 놓치면 원래 자리로 돌아오지 못하므로 해제하지 않는다
-    if (topicsT <= 0.001 && !switching) storiesReleaseCast();
-    if (!thumbs) return;
-    storiesThumbs.forEach(thumb => {
-        if (storiesHoldThumbs && storiesHoldThumbs.has(thumb)) return;
-        const castIndex = storiesCast.indexOf(thumb);
-        if (castIndex >= 0 && slots[castIndex]) {
-            const point = slots[castIndex];
-            const homeX = Number(thumb.dataset.x);
-            const homeY = Number(thumb.dataset.y);
-            const homeW = Number(thumb.dataset.w);
-            const homeH = Number(thumb.dataset.h);
-            gsap.set(thumb, {
-                x: homeX + (point.x - homeX) * topicsT,
-                y: homeY + (point.y + topicsY - homeY) * topicsT,
-                width: homeW + (point.w - homeW) * topicsT,
-                height: homeH + (point.h - homeH) * topicsT,
-                skewY: Number(thumb.dataset.skew) * (1 - topicsT),
-                rotation: 0,
-                scale: 1,
-                opacity: 1,
-                borderRadius: 8 + 6 * topicsT,
-                zIndex: 8
-            });
-            return;
-        }
-        if (fly.has(thumb)) {
-            const x = Number(thumb.dataset.x);
-            const y = Number(thumb.dataset.y);
-            const dir = Math.sign(x) || 1;
-            const yDir = Math.sign(y) || -1;
-            gsap.set(thumb, {
-                x: x + dir * levelsT * window.innerWidth * .62,
-                y: y + yDir * levelsT * window.innerHeight * .48,
-                skewY: Number(thumb.dataset.skew) * (1 - levelsT),
-                rotation: dir * levelsT * 11,
-                opacity: 1 - clearT,
-                scale: 1
-            });
-            return;
-        }
-        if (!chartCover.has(thumb) && !levelsCover.has(thumb) && !chartPass.has(thumb)) {
-            gsap.set(thumb, {
-                x: Number(thumb.dataset.x),
-                y: Number(thumb.dataset.y),
-                skewY: Number(thumb.dataset.skew),
-                rotation: 0,
-                opacity: 1 - clearT,
-                scale: 1
-            });
-            return;
-        }
-        const amount = Math.max(
-            storiesCoverAmount(thumb, chartT, levelsT, chartCover, levelsCover),
-            chartPass.has(thumb) ? 1 : 0,
-            clearT
-        );
-        // 가려지는 카드도 제자리로 되돌려, 이전 단계에서 남은 위치 오차가 그대로 보이지 않게 한다
-        gsap.set(thumb, {
-            x: Number(thumb.dataset.x),
-            y: Number(thumb.dataset.y),
-            opacity: 1 - amount,
-            scale: 1 - amount * 0.14,
-            rotation: 0
-        });
-    });
-    setStoriesChart(1);
-}
-
-function resetStories() {
-    storiesStep = 0;
-    storiesCast = [];
-    layoutStoriesScreen();
-    gsap.killTweensOf([storiesCopy, storiesHint, storiesChart, storiesLevels, storiesTopics, ...storiesTopicReveals, ...storiesThumbs]);
-    gsap.set(storiesCopy, { y: 0, scale: 1, opacity: 1 });
-    gsap.set(storiesChart, { opacity: 1, xPercent: -50, yPercent: -50, x: 0, y: window.innerHeight, scale: 1, visibility: "hidden" });
-    gsap.set(storiesLevels, { opacity: 1, xPercent: -50, yPercent: -50, x: 0, y: window.innerHeight, scale: 1, visibility: "hidden" });
-    gsap.set(storiesTopics, { visibility: "hidden" });
-    gsap.set(storiesTopicReveals, { opacity: 0, y: 16 });
-    storiesGallery.style.zIndex = "";
-    storiesLevels.style.zIndex = "";
-    storiesTopicExit = false;
-    storiesHoldThumbs = null;
-    storiesSlotCache = null;
-    storiesTopics.classList.remove("is-ready");
-    storiesTopics.setAttribute("aria-hidden", "true");
-    setStoriesTopic(0);
-    setStoriesChart(0);
-    gsap.set(storiesHint, { opacity: 1, y: 0 });
-    storiesThumbs.forEach(thumb => {
-        thumb.style.zIndex = "";
-        gsap.set(thumb, {
-            xPercent: -50,
-            yPercent: -50,
-            x: Number(thumb.dataset.x) * .35,
-            y: Number(thumb.dataset.y) * .35,
-            width: Number(thumb.dataset.w),
-            height: Number(thumb.dataset.h),
-            skewY: 0,
-            rotation: 0,
-            scale: .4,
-            opacity: 0,
-            borderRadius: 8
-        });
-    });
-}
-
-function showStoriesGallery() {
-    if (storiesStep || switching) return;
-    storiesStep = 1;
-    switching = true;
-    if (storiesTl) storiesTl.kill();
-
-    storiesTl = gsap.timeline({
-        onComplete: () => {
-            switching = false;
-            storiesFollow();
-            if (storiesStep === 1) paintStoriesPanels(storiesChartT(storiesProgress), storiesLevelsT(storiesProgress), storiesTopicsT(storiesProgress));
-        }
-    });
-    storiesTl
-        .to(storiesCopy, { scale: .78, duration: 1.05, ease: "power3.inOut" }, 0)
-        .to(storiesThumbs, {
-            x: (_, thumb) => Number(thumb.dataset.x),
-            y: (_, thumb) => Number(thumb.dataset.y),
-            skewY: (_, thumb) => Number(thumb.dataset.skew),
-            rotation: 0,
-            scale: 1,
-            opacity: 1,
-            duration: .8,
-            ease: "power3.out",
-            stagger: { amount: .7 }
-        }, .05);
-}
-
-function hideStoriesGallery() {
-    if (!storiesStep || switching) return;
-    switching = true;
-    if (storiesTl) storiesTl.kill();
-    paintStoriesPanels(0, 0);
-
-    storiesTl = gsap.timeline({
-        onComplete: () => {
-            storiesStep = 0;
-            switching = false; storiesFollow();
-        }
-    });
-    storiesTl
-        .to(storiesThumbs, {
-            x: (_, thumb) => Number(thumb.dataset.x) * .35,
-            y: (_, thumb) => Number(thumb.dataset.y) * .35,
-            skewY: 0,
-            scale: .4,
-            opacity: 0,
-            duration: .5,
-            ease: "power3.in",
-            stagger: { amount: .35, from: "end" }
-        })
-        .to(storiesCopy, { scale: 1, duration: .55, ease: "power3.out" }, "-=.3");
-}
-
-function storiesInnerThumbs() {
-    return storiesThumbs.filter(thumb => thumb.dataset.inner === "1");
-}
-
-// 소개 페이지 '동화 주제별 구성'의 편수, 작품, 썸네일
-const storiesTopicData = [
-    { name: "세계명작", count: "1,542", lines: ["오래 사랑받아 온 이야기들을", "영어 동화로 만나보세요."], stories: [
-        { title: "피터 래빗", src: "https://img.littlefox.co.kr/static/contents/series/FS0087/featured.jpg" },
-        { title: "미녀와 야수", src: "https://img.littlefox.co.kr/static/contents/series/FS0176/featured.jpg" },
-        { title: "벨벳 토끼", src: "https://img.littlefox.co.kr/static/contents/series/FS0126/featured.jpg" },
-        { title: "버드나무에 부는 바람", src: "https://img.littlefox.co.kr/static/contents/series/FS0046/featured.jpg" },
-        { title: "행복한 왕자", src: "https://img.littlefox.co.kr/static/contents/series/FS0181/featured.jpg" },
-        { title: "홍길동전", src: "https://img.littlefox.co.kr/static/contents/series/FS0153/featured.jpg" },
-        { title: "가벼운 공주", src: "https://img.littlefox.co.kr/static/contents/series/FS0113/featured.jpg" },
-        { title: "엄지공주", src: "https://img.littlefox.co.kr/static/contents/series/FS0044/featured.jpg" },
-        { title: "소원 들어주는 우물", src: "https://img.littlefox.co.kr/static/contents/series/FS0039/featured.jpg" },
-        { title: "닥터 두리틀", src: "https://img.littlefox.co.kr/static/contents/series/FS0028/featured.jpg" },
-        { title: "삼국지", src: "https://img.littlefox.co.kr/static/contents/series/FS0182/featured.jpg" },
-        { title: "서유기", src: "https://img.littlefox.co.kr/static/contents/series/FS0078/featured.jpg" },
-        { title: "이상한 나라의 앨리스", src: "https://img.littlefox.co.kr/static/contents/series/FS0106/featured.jpg" },
-        { title: "정글북", src: "https://img.littlefox.co.kr/static/contents/series/FS0097/featured.jpg" },
-        { title: "마법에 걸린 성", src: "https://img.littlefox.co.kr/static/contents/series/FS0069/featured.jpg" },
-        { title: "걸리버 여행기", src: "https://img.littlefox.co.kr/static/contents/series/FS0041/featured.jpg" },
-        { title: "플란더스의 개", src: "https://img.littlefox.co.kr/static/contents/series/FS0038/featured.jpg" },
-        { title: "기찻길 옆 아이들", src: "https://img.littlefox.co.kr/static/contents/series/FS0030/featured.jpg" },
-        { title: "피노키오", src: "https://img.littlefox.co.kr/static/contents/series/FS0029/featured.jpg" },
-        { title: "하이디", src: "https://img.littlefox.co.kr/static/contents/series/FS0035/featured.jpg" },
-        { title: "인어공주", src: "https://img.littlefox.co.kr/static/contents/series/FS0013/featured.jpg" },
-        { title: "크리스마스 캐럴", src: "https://img.littlefox.co.kr/static/contents/series/FS0174/featured.jpg" },
-        { title: "왕자와 거지", src: "https://img.littlefox.co.kr/static/contents/series/FS0152/featured.jpg" },
-        { title: "소공자", src: "https://img.littlefox.co.kr/static/contents/series/FS0122/featured.jpg" },
-        { title: "폴리아나", src: "https://img.littlefox.co.kr/static/contents/series/FS0116/featured.jpg" },
-        { title: "키다리 아저씨", src: "https://img.littlefox.co.kr/static/contents/series/FS0103/featured.jpg" },
-        { title: "피터 팬", src: "https://img.littlefox.co.kr/static/contents/series/FS0025/featured.jpg" },
-        { title: "소공녀", src: "https://img.littlefox.co.kr/static/contents/series/FS0079/featured.jpg" },
-        { title: "비밀의 화원", src: "https://img.littlefox.co.kr/static/contents/series/FS0051/featured.jpg" },
-        { title: "블랙 뷰티", src: "https://img.littlefox.co.kr/static/contents/series/FS0049/featured.jpg" },
-        { title: "오즈의 마법사", src: "https://img.littlefox.co.kr/static/contents/series/FS0031/featured.jpg" },
-        { title: "톰 소여의 모험", src: "https://img.littlefox.co.kr/static/contents/series/FS0032/featured.jpg" },
-        { title: "스위스의 로빈슨 가족", src: "https://img.littlefox.co.kr/static/contents/series/FS0072/featured.jpg" },
-        { title: "80일간의 세계일주", src: "https://img.littlefox.co.kr/static/contents/series/FS0037/featured.jpg" },
-        { title: "안데르센 & 다른 작가 동화", src: "https://img.littlefox.co.kr/static/contents/series/FS0132/featured.jpg" },
-        { title: "작은 신사들", src: "https://img.littlefox.co.kr/static/contents/series/FS0108/featured.jpg" },
-        { title: "허클베리 핀의 모험", src: "https://img.littlefox.co.kr/static/contents/series/FS0026/featured.jpg" },
-        { title: "빨간 머리 앤", src: "https://img.littlefox.co.kr/static/contents/series/FS0033/featured.jpg" },
-        { title: "보물섬", src: "https://img.littlefox.co.kr/static/contents/series/FS0043/featured.jpg" },
-        { title: "작은 아씨들", src: "https://img.littlefox.co.kr/static/contents/series/FS0040/featured.jpg" },
-        { title: "셜록 홈즈", src: "https://img.littlefox.co.kr/static/contents/series/FS0022/featured.jpg" },
-        { title: "왕자와 거지", src: "https://img.littlefox.co.kr/static/contents/series/FS0015/featured.jpg" },
-        { title: "올리버 트위스트", src: "https://img.littlefox.co.kr/static/contents/series/FS0058/featured.jpg" },
-        { title: "늑대개 화이트팽", src: "https://img.littlefox.co.kr/static/contents/series/FS0082/featured.jpg" },
-        { title: "오스카 와일드", src: "https://img.littlefox.co.kr/static/contents/series/FS0021/featured.jpg" },
-        { title: "제인 에어", src: "https://img.littlefox.co.kr/static/contents/series/FS0061/featured.jpg" },
-        { title: "괴도 루팡", src: "https://img.littlefox.co.kr/static/contents/series/FS0020/featured.jpg" },
-        { title: "셰익스피어", src: "https://img.littlefox.co.kr/static/contents/series/FS0019/featured.jpg" },
-        { title: "오페라의 유령", src: "https://img.littlefox.co.kr/static/contents/series/FS0115/featured.jpg" },
-        { title: "레 미제라블", src: "https://img.littlefox.co.kr/static/contents/series/FS0076/featured.jpg" },
-        { title: "위대한 유산", src: "https://img.littlefox.co.kr/static/contents/series/FS0052/featured.jpg" },
-        { title: "그리스 신화", src: "https://img.littlefox.co.kr/static/contents/series/FS0017/featured.jpg" },
-        { title: "해저 2만리", src: "https://img.littlefox.co.kr/static/contents/series/FS0068/featured.jpg" },
-        { title: "오 헨리", src: "https://img.littlefox.co.kr/static/contents/series/FS0018/featured.jpg" },
-        { title: "드라큘라", src: "https://img.littlefox.co.kr/static/contents/series/FS0016/featured.jpg" }
-    ] },
-    { name: "전래동화·공주", count: "296", lines: ["오래 전해 온 이야기와 공주 이야기를", "영어 동화로 만나보세요."], stories: [
-        { title: "라푼젤", src: "https://img.littlefox.co.kr/static/contents/series/FS0125/featured.jpg" },
-        { title: "장화 신은 고양이", src: "https://img.littlefox.co.kr/static/contents/series/FS0105/featured.jpg" },
-        { title: "잭과 콩나무", src: "https://img.littlefox.co.kr/static/contents/series/FS0107/featured.jpg" },
-        { title: "신데렐라", src: "https://img.littlefox.co.kr/static/contents/series/FS0100/featured.jpg" },
-        { title: "백설공주와 일곱 난쟁이", src: "https://img.littlefox.co.kr/static/contents/series/FS0101/featured.jpg" },
-        { title: "전래동화 1", src: "https://img.littlefox.co.kr/static/contents/series/FS0134/featured.jpg" },
-        { title: "이솝우화", src: "https://img.littlefox.co.kr/static/contents/series/FS0131/featured.jpg" },
-        { title: "알라딘", src: "https://img.littlefox.co.kr/static/contents/series/FS0045/featured.jpg" },
-        { title: "로빈 후드의 모험", src: "https://img.littlefox.co.kr/static/contents/series/FS0099/featured.jpg" },
-        { title: "전래동화 2", src: "https://img.littlefox.co.kr/static/contents/series/FS0135/featured.jpg" },
-        { title: "미녀와 야수", src: "https://img.littlefox.co.kr/static/contents/series/FS0176/featured.jpg" },
-        { title: "가벼운 공주", src: "https://img.littlefox.co.kr/static/contents/series/FS0113/featured.jpg" },
-        { title: "엄지공주", src: "https://img.littlefox.co.kr/static/contents/series/FS0044/featured.jpg" },
-        { title: "인어공주", src: "https://img.littlefox.co.kr/static/contents/series/FS0013/featured.jpg" }
-    ] },
-    { name: "판타지·공상과학", count: "1,200", lines: ["상상 속 세계와 신기한 과학을", "영어 동화로 만나보세요."], stories: [
-        { title: "제인과 핍의 달콤한 모험", src: "https://img.littlefox.co.kr/static/contents/series/FS0179/featured.jpg" },
-        { title: "옛날이야기 마법 헛간", src: "https://img.littlefox.co.kr/static/contents/series/FS0123/featured.jpg" },
-        { title: "우주 순찰대", src: "https://img.littlefox.co.kr/static/contents/series/FS0104/featured.jpg" },
-        { title: "매직 마커", src: "https://img.littlefox.co.kr/static/contents/series/FS0012/featured.jpg" },
-        { title: "슈퍼히어로 로봇", src: "https://img.littlefox.co.kr/static/contents/series/FS0170/featured.jpg" },
-        { title: "벨벳 토끼", src: "https://img.littlefox.co.kr/static/contents/series/FS0126/featured.jpg" },
-        { title: "생일 요정", src: "https://img.littlefox.co.kr/static/contents/series/FS0114/featured.jpg" },
-        { title: "마법사와 고양이", src: "https://img.littlefox.co.kr/static/contents/series/FS0083/featured.jpg" },
-        { title: "대니의 모험", src: "https://img.littlefox.co.kr/static/contents/series/FS0034/featured.jpg" },
-        { title: "소원 들어주는 우물", src: "https://img.littlefox.co.kr/static/contents/series/FS0039/featured.jpg" },
-        { title: "이상한 나라의 앨리스", src: "https://img.littlefox.co.kr/static/contents/series/FS0106/featured.jpg" },
-        { title: "마법에 걸린 성", src: "https://img.littlefox.co.kr/static/contents/series/FS0069/featured.jpg" },
-        { title: "알라딘", src: "https://img.littlefox.co.kr/static/contents/series/FS0045/featured.jpg" },
-        { title: "지구에 온 앨리", src: "https://img.littlefox.co.kr/static/contents/series/FS0117/featured.jpg" },
-        { title: "몬스터 아카데미", src: "https://img.littlefox.co.kr/static/contents/series/FS0086/featured.jpg" },
-        { title: "피터 팬", src: "https://img.littlefox.co.kr/static/contents/series/FS0025/featured.jpg" },
-        { title: "오즈의 마법사", src: "https://img.littlefox.co.kr/static/contents/series/FS0031/featured.jpg" },
-        { title: "레드 매직", src: "https://img.littlefox.co.kr/static/contents/series/FS0059/featured.jpg" },
-        { title: "올림픽 챔피언", src: "https://img.littlefox.co.kr/static/contents/series/FS0077/featured.jpg" },
-        { title: "해저 2만리", src: "https://img.littlefox.co.kr/static/contents/series/FS0068/featured.jpg" }
-    ] },
-    { name: "슈퍼히어로·모험", count: "1,033", lines: ["용감한 영웅과 신나는 모험을", "영어 동화로 만나보세요."], stories: [
-        { title: "슈퍼히어로 로봇", src: "https://img.littlefox.co.kr/static/contents/series/FS0170/featured.jpg" },
-        { title: "홍길동전", src: "https://img.littlefox.co.kr/static/contents/series/FS0153/featured.jpg" },
-        { title: "로켓걸", src: "https://img.littlefox.co.kr/static/contents/series/FS0065/featured.jpg" },
-        { title: "로켓걸의 갤럭시 스쿼드 모험", src: "https://img.littlefox.co.kr/static/contents/series/FS0120/featured.jpg" },
-        { title: "서유기", src: "https://img.littlefox.co.kr/static/contents/series/FS0078/featured.jpg" },
-        { title: "로켓걸의 서유기 모험", src: "https://img.littlefox.co.kr/static/contents/series/FS0110/featured.jpg" },
-        { title: "코라의 나침반", src: "https://img.littlefox.co.kr/static/contents/series/FS0124/featured.jpg" },
-        { title: "우주 순찰대", src: "https://img.littlefox.co.kr/static/contents/series/FS0104/featured.jpg" },
-        { title: "서부로 가다", src: "https://img.littlefox.co.kr/static/contents/series/FS0173/featured.jpg" },
-        { title: "대니의 모험", src: "https://img.littlefox.co.kr/static/contents/series/FS0034/featured.jpg" },
-        { title: "삼국지", src: "https://img.littlefox.co.kr/static/contents/series/FS0182/featured.jpg" },
-        { title: "데이지 두리틀", src: "https://img.littlefox.co.kr/static/contents/series/FS0175/featured.jpg" },
-        { title: "걸리버 여행기", src: "https://img.littlefox.co.kr/static/contents/series/FS0041/featured.jpg" },
-        { title: "피노키오", src: "https://img.littlefox.co.kr/static/contents/series/FS0029/featured.jpg" },
-        { title: "로빈 후드의 모험", src: "https://img.littlefox.co.kr/static/contents/series/FS0099/featured.jpg" },
-        { title: "톰 소여의 모험", src: "https://img.littlefox.co.kr/static/contents/series/FS0032/featured.jpg" },
-        { title: "스위스의 로빈슨 가족", src: "https://img.littlefox.co.kr/static/contents/series/FS0072/featured.jpg" },
-        { title: "80일간의 세계일주", src: "https://img.littlefox.co.kr/static/contents/series/FS0037/featured.jpg" },
-        { title: "허클베리 핀의 모험", src: "https://img.littlefox.co.kr/static/contents/series/FS0026/featured.jpg" },
-        { title: "보물섬", src: "https://img.littlefox.co.kr/static/contents/series/FS0043/featured.jpg" }
-    ] },
-    { name: "미스터리·탐정", count: "328", lines: ["수수께끼를 풀어 가는 이야기를", "영어 동화로 만나보세요."], stories: [
-        { title: "몬스터 아카데미", src: "https://img.littlefox.co.kr/static/contents/series/FS0086/featured.jpg" },
-        { title: "레모네이드 탐정단", src: "https://img.littlefox.co.kr/static/contents/series/FS0055/featured.jpg" },
-        { title: "셜록 홈즈", src: "https://img.littlefox.co.kr/static/contents/series/FS0022/featured.jpg" },
-        { title: "괴도 루팡", src: "https://img.littlefox.co.kr/static/contents/series/FS0020/featured.jpg" },
-        { title: "오페라의 유령", src: "https://img.littlefox.co.kr/static/contents/series/FS0115/featured.jpg" },
-        { title: "드라큘라", src: "https://img.littlefox.co.kr/static/contents/series/FS0016/featured.jpg" }
-    ] },
-    { name: "공룡·자동차·동물", count: "570", lines: ["좋아하는 공룡, 자동차, 동물을", "영어 동화로 만나보세요."], stories: [
-        { title: "공룡 친구들", src: "https://img.littlefox.co.kr/static/contents/series/FS0102/featured.jpg" },
-        { title: "공룡을 만나요", src: "https://img.littlefox.co.kr/static/contents/series/FS0177/featured.jpg" },
-        { title: "타이어타운스쿨", src: "https://img.littlefox.co.kr/static/contents/series/FS0084/featured.jpg" },
-        { title: "배트와 친구들", src: "https://img.littlefox.co.kr/static/contents/series/FS0056/featured.jpg" },
-        { title: "코라의 나침반", src: "https://img.littlefox.co.kr/static/contents/series/FS0124/featured.jpg" },
-        { title: "동물 친구들", src: "https://img.littlefox.co.kr/static/contents/series/FS0074/featured.jpg" },
-        { title: "야생동물 대모험", src: "https://img.littlefox.co.kr/static/contents/series/FS0180/featured.jpg" },
-        { title: "닥터 두리틀", src: "https://img.littlefox.co.kr/static/contents/series/FS0028/featured.jpg" },
-        { title: "정글북", src: "https://img.littlefox.co.kr/static/contents/series/FS0097/featured.jpg" },
-        { title: "블랙 뷰티", src: "https://img.littlefox.co.kr/static/contents/series/FS0049/featured.jpg" },
-        { title: "늑대개 화이트팽", src: "https://img.littlefox.co.kr/static/contents/series/FS0082/featured.jpg" },
-        { title: "땅에 사는 동물", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00041/featured.jpg" },
-        { title: "물에 사는 동물", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00042/featured.jpg" },
-        { title: "곤충 & 기타", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00043/featured.jpg" }
-    ] },
-    { name: "가족·이웃·우정", count: "1,247", lines: ["가족과 친구 이야기를", "영어 동화로 만나보세요."], stories: [
-        { title: "샘과 강아지 럭키", src: "https://img.littlefox.co.kr/static/contents/series/FS0014/featured.jpg" },
-        { title: "개구쟁이 리키", src: "https://img.littlefox.co.kr/static/contents/series/FS0036/featured.jpg" },
-        { title: "카터 패밀리", src: "https://img.littlefox.co.kr/static/contents/series/FS0067/featured.jpg" },
-        { title: "하나의 앨범", src: "https://img.littlefox.co.kr/static/contents/series/FS0027/featured.jpg" },
-        { title: "놀라운 발명가 이기", src: "https://img.littlefox.co.kr/static/contents/series/FS0066/featured.jpg" },
-        { title: "윌로우크릭 쌍둥이", src: "https://img.littlefox.co.kr/static/contents/series/FS0048/featured.jpg" },
-        { title: "기찻길 옆 아이들", src: "https://img.littlefox.co.kr/static/contents/series/FS0030/featured.jpg" },
-        { title: "작은 신사들", src: "https://img.littlefox.co.kr/static/contents/series/FS0108/featured.jpg" },
-        { title: "작은 아씨들", src: "https://img.littlefox.co.kr/static/contents/series/FS0040/featured.jpg" },
-        { title: "가족", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00024/featured.jpg" },
-        { title: "이웃", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00025/featured.jpg" },
-        { title: "안전 & 기타", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00026/featured.jpg" },
-        { title: "안녕 컵케이크!", src: "https://img.littlefox.co.kr/static/contents/series/FS0172/featured.jpg" },
-        { title: "공룡 친구들", src: "https://img.littlefox.co.kr/static/contents/series/FS0102/featured.jpg" },
-        { title: "배트와 친구들", src: "https://img.littlefox.co.kr/static/contents/series/FS0056/featured.jpg" },
-        { title: "버드와 킵의 하루", src: "https://img.littlefox.co.kr/static/contents/series/FS0064/featured.jpg" },
-        { title: "말하는 강아지 네로", src: "https://img.littlefox.co.kr/static/contents/series/FS0183/featured.jpg" },
-        { title: "사우스 스트릿 스쿨", src: "https://img.littlefox.co.kr/static/contents/series/FS0054/featured.jpg" },
-        { title: "버드나무에 부는 바람", src: "https://img.littlefox.co.kr/static/contents/series/FS0046/featured.jpg" },
-        { title: "에버그린 캠프", src: "https://img.littlefox.co.kr/static/contents/series/FS0178/featured.jpg" },
-        { title: "하이디", src: "https://img.littlefox.co.kr/static/contents/series/FS0035/featured.jpg" },
-        { title: "지구에 온 앨리", src: "https://img.littlefox.co.kr/static/contents/series/FS0117/featured.jpg" },
-        { title: "빨간 머리 앤", src: "https://img.littlefox.co.kr/static/contents/series/FS0033/featured.jpg" },
-        { title: "우정", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00027/featured.jpg" }
-    ] },
-    { name: "인물·역사", count: "371", lines: ["사람의 삶과 역사 속 이야기를", "영어 동화로 만나보세요."], stories: [
-        { title: "역사 속의 슈퍼스타", src: "https://img.littlefox.co.kr/static/contents/series/FS0109/featured.jpg" },
-        { title: "뉴스 속의 인물들", src: "https://img.littlefox.co.kr/static/contents/series/FS0075/featured.jpg" },
-        { title: "과학자 & 발명가", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00028/featured.jpg" },
-        { title: "기업가 & 선구자", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00029/featured.jpg" },
-        { title: "예술가 & 작가", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00030/featured.jpg" },
-        { title: "환경 & 인권 운동가", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00031/featured.jpg" },
-        { title: "지도자", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00032/featured.jpg" },
-        { title: "사진 여행: 역사 속으로", src: "https://img.littlefox.co.kr/static/contents/series/FS0042/featured.jpg" },
-        { title: "할아버지의 역사 이야기", src: "https://img.littlefox.co.kr/static/contents/series/FS0050/featured.jpg" },
-        { title: "나의 삶: 역사 속의 직업들", src: "https://img.littlefox.co.kr/static/contents/series/FS0023/featured.jpg" },
-        { title: "세계를 뒤흔든 재난", src: "https://img.littlefox.co.kr/static/contents/series/FS0063/featured.jpg" },
-        { title: "세계 역사", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00033/featured.jpg" },
-        { title: "문화 역사", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00034/featured.jpg" }
-    ] },
-    { name: "과학·자연·예술·문화", count: "254", lines: ["과학, 자연, 예술과 문화를", "영어 동화로 만나보세요."], stories: [
-        { title: "큐티의 과학 모험", src: "https://img.littlefox.co.kr/static/contents/series/FS0047/featured.jpg" },
-        { title: "지구 & 우주", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00035/featured.jpg" },
-        { title: "기술", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00036/featured.jpg" },
-        { title: "인체 & 건강", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00037/featured.jpg" },
-        { title: "날씨 & 계절", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00038/featured.jpg" },
-        { title: "환경", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00039/featured.jpg" },
-        { title: "식물", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00040/featured.jpg" },
-        { title: "놀라운 세계 명소", src: "https://img.littlefox.co.kr/static/contents/series/FS0057/featured.jpg" },
-        { title: "유럽 & 아프리카", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00050/featured.jpg" },
-        { title: "아시아 & 아메리카", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00051/featured.jpg" },
-        { title: "스포트라이트", src: "https://img.littlefox.co.kr/static/contents/series/FS0098/featured.jpg" },
-        { title: "예술", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00047/featured.jpg" },
-        { title: "문화", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00048/featured.jpg" },
-        { title: "명절 & 기념일", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00049/featured.jpg" }
-    ] },
-    { name: "파닉스·읽기 학습", count: "471", lines: ["소리와 글자를 익히는 이야기를", "영어 동화로 만나보세요."], stories: [
-        { title: "ABC 북", src: "https://img.littlefox.co.kr/static/contents/series/FS0070/featured.jpg" },
-        { title: "워드 패밀리", src: "https://img.littlefox.co.kr/static/contents/series/FS0071/featured.jpg" },
-        { title: "제인과 핍의 달콤한 모험", src: "https://img.littlefox.co.kr/static/contents/series/FS0179/featured.jpg" },
-        { title: "레터팀", src: "https://img.littlefox.co.kr/static/contents/series/FS0118/featured.jpg" },
-        { title: "파닉스 스토리 1", src: "https://img.littlefox.co.kr/static/contents/series/FS0111/featured.jpg" },
-        { title: "파닉스 스토리 2", src: "https://img.littlefox.co.kr/static/contents/series/FS0112/featured.jpg" },
-        { title: "블롭들", src: "https://img.littlefox.co.kr/static/contents/series/FS0127/featured.jpg" },
-        { title: "나는 어디에 있을까요?", src: "https://img.littlefox.co.kr/static/contents/series/FS0080/featured.jpg" },
-        { title: "나는 누구일까요?", src: "https://img.littlefox.co.kr/static/contents/series/FS0081/featured.jpg" },
-        { title: "초록 숲 친구들", src: "https://img.littlefox.co.kr/static/contents/series/FS0073/featured.jpg" },
-        { title: "나의 첫 영어책 1", src: "https://img.littlefox.co.kr/static/contents/series/FS0128/featured.jpg" },
-        { title: "나의 첫 영어책 2", src: "https://img.littlefox.co.kr/static/contents/series/FS0129/featured.jpg" },
-        { title: "나의 첫 영어책 3", src: "https://img.littlefox.co.kr/static/contents/series/FS0130/featured.jpg" }
-    ] },
-    { name: "생활영어", count: "353", lines: ["일상에서 쓰는 표현을", "영어 동화로 만나보세요."], stories: [
-        { title: "켈리 선생님반 아이들", src: "https://img.littlefox.co.kr/static/contents/series/FS0011/featured.jpg" },
-        { title: "옛날이야기 마법 헛간", src: "https://img.littlefox.co.kr/static/contents/series/FS0123/featured.jpg" },
-        { title: "개구쟁이 리키", src: "https://img.littlefox.co.kr/static/contents/series/FS0036/featured.jpg" },
-        { title: "매직 마커", src: "https://img.littlefox.co.kr/static/contents/series/FS0012/featured.jpg" },
-        { title: "하나의 앨범", src: "https://img.littlefox.co.kr/static/contents/series/FS0027/featured.jpg" }
-    ] },
-    { name: "기초 학습", count: "141", lines: ["처음 영어를 만나는 이야기를", "영어 동화로 만나보세요."], stories: [
-        { title: "숫자 & 시간", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00052/featured.jpg" },
-        { title: "모양 & 색깔", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00053/featured.jpg" },
-        { title: "동물", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00054/featured.jpg" },
-        { title: "음식 & 물건", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00055/featured.jpg" },
-        { title: "직업 & 장소", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00056/featured.jpg" },
-        { title: "신체 & 안전", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00057/featured.jpg" },
-        { title: "날씨 & 계절", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00058/featured.jpg" },
-        { title: "놀이 & 활동", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00059/featured.jpg" },
-        { title: "반대 & 비교", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00060/featured.jpg" },
-        { title: "가족 & 기타", src: "https://img.littlefox.co.kr/static/contents/topic/SRV00061/featured.jpg" }
-    ] }
-];
-
-// 주제 버튼·편수·작품 제목은 storiesTopicData만 쓴다
-storiesTopics.querySelector(".stories-topics-chips").replaceChildren(...storiesTopicData.map((topic, index) => {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.textContent = topic.name;
-    if (!index) button.classList.add("is-active");
-    button.setAttribute("aria-pressed", index ? "false" : "true");
-    return button;
-}));
-storiesTopicButtons = [...storiesTopics.querySelectorAll(".stories-topics-chips button")];
-setStoriesTopic(0);
-
-function storiesVisibleStories() {
-    const stories = storiesTopicData[storiesTopicIndex].stories;
-    return storiesTopicLabels.map((_, labelIndex) => stories[(storiesTopicOffset + labelIndex) % stories.length]);
-}
-
-function applyStoriesTopicSlides(animate) {
-    const visible = storiesVisibleStories();
-    storiesTopicLabels.forEach((label, labelIndex) => {
-        label.textContent = visible[labelIndex].title;
-    });
-    if (!storiesCast.length) return;
-    storiesCast.forEach((thumb, thumbIndex) => {
-        thumb.src = visible[thumbIndex].src;
-    });
-    if (animate) gsap.fromTo(storiesCast, { opacity: .2 }, { opacity: 1, duration: .35, overwrite: "auto" });
-}
-
-function setStoriesTopic(index) {
-    const topic = storiesTopicData[index];
-    if (!topic) return;
-    storiesTopicIndex = index;
-    storiesTopicOffset = 0;
-    storiesTopicButtons.forEach((button, buttonIndex) => {
-        const active = buttonIndex === index;
-        button.classList.toggle("is-active", active);
-        button.setAttribute("aria-pressed", active ? "true" : "false");
-    });
-    storiesTopicName.textContent = topic.name;
-    storiesTopicCount.textContent = topic.count;
-    storiesTopicDesc.replaceChildren();
-    topic.lines.forEach((line, lineIndex) => {
-        if (lineIndex) storiesTopicDesc.append(document.createElement("br"));
-        storiesTopicDesc.append(line);
-    });
-    applyStoriesTopicSlides(storiesCast.length > 0);
-}
-
-function moveStoriesTopic(dir) {
-    const total = storiesTopicData[storiesTopicIndex].stories.length;
-    storiesTopicOffset = (storiesTopicOffset + dir + total) % total;
-    applyStoriesTopicSlides(true);
-}
-
-storiesTopics.querySelector(".stories-topics-chips").addEventListener("click", event => {
-    const button = event.target.closest("button");
-    if (!button || !storiesTopics.classList.contains("is-ready") || button.classList.contains("is-active")) return;
-    const index = storiesTopicButtons.indexOf(button);
-    if (index < 0) return;
-    setStoriesTopic(index);
-});
-
-storiesTopics.querySelector(".stories-topics-nav").addEventListener("click", event => {
-    const button = event.target.closest("button");
-    if (!button || !storiesTopics.classList.contains("is-ready")) return;
-    moveStoriesTopic(Number(button.dataset.dir));
-});
-
-function storiesSlotPoints() {
-    const root = stories.getBoundingClientRect();
-    const originX = root.left + root.width / 2;
-    const originY = root.top + root.height / 2;
-    return [...storiesTopics.querySelectorAll(".stories-slot-frame")].map(frame => {
-        const rect = frame.getBoundingClientRect();
-        return {
-            x: rect.left + rect.width / 2 - originX,
-            y: rect.top + rect.height / 2 - originY,
-            w: rect.width,
-            h: rect.height
-        };
-    });
-}
-
-let storiesSlotCache = null;
-
-function storiesSettledSlots() {
-    if (storiesSlotCache && storiesSlotCache.length && storiesSlotCache[0].w > 2) return storiesSlotCache;
-    const y = gsap.getProperty(storiesTopics, "y");
-    gsap.set(storiesTopics, { visibility: "visible", y: 0 });
-    const points = storiesSlotPoints();
-    gsap.set(storiesTopics, { y: y || 0 });
-    if (!points.length || points[0].w < 2) return points;
-    storiesSlotCache = points;
-    return points;
-}
-
-function storiesEnsureCast() {
-    if (storiesCast.length) return storiesSettledSlots();
-    const points = storiesSettledSlots();
-    if (!points.length) return [];
-    const away = new Set(storiesSideFlyThumbs(new Set(storiesChartCoverThumbs()), new Set(storiesLevelsCoverThumbs())));
-    const targetY = points.reduce((sum, point) => sum + point.y, 0) / points.length;
-    storiesCast = storiesPickCast(points.length, targetY, storiesThumbs.filter(thumb => !away.has(thumb)));
-    applyStoriesTopicSlides(false);
-    return points;
-}
-
-function storiesReleaseCast() {
-    if (!storiesCast.length) return;
-    storiesCast.forEach(thumb => {
-        gsap.set(thumb, {
-            clearProps: "zIndex",
-            width: Number(thumb.dataset.w),
-            height: Number(thumb.dataset.h),
-            borderRadius: 8
-        });
-        if (thumb.dataset.src) thumb.src = thumb.dataset.src;
-    });
-    storiesCast = [];
-}
-function storiesPickCast(count, targetY, source) {
-    const visible = (source || storiesThumbs).filter(thumb => thumb.dataset.inner !== "1" && thumb.dataset.wide !== "1");
-    const pool = visible.length >= count ? visible : storiesThumbs;
-    const nearest = [...pool].sort((a, b) => {
-        const delta = Math.abs(Number(a.dataset.y) - targetY) - Math.abs(Number(b.dataset.y) - targetY);
-        return delta || Number(a.dataset.x) - Number(b.dataset.x);
-    }).slice(0, Math.max(count * 4, count));
-    nearest.sort((a, b) => Number(a.dataset.x) - Number(b.dataset.x));
-    if (nearest.length <= count) return nearest;
-    const picked = [];
-    const used = new Set();
-    for (let index = 0; index < count; index++) {
-        let at = Math.round((index * (nearest.length - 1)) / Math.max(count - 1, 1));
-        for (let guard = 0; used.has(at) && guard < nearest.length; guard++) at = (at + 1) % nearest.length;
-        if (used.has(at)) break;
-        used.add(at);
-        picked.push(nearest[at]);
-    }
-    return picked;
-}
-
-function showStoriesTopics() {
-    if (storiesStep !== 3 || switching) return;
-    storiesStep = 4;
-    switching = true;
-    if (storiesTl) storiesTl.kill();
-
-    gsap.set(storiesTopics, { visibility: "visible" });
-    gsap.set(storiesTopicReveals, { opacity: 0, y: 16 });
-    storiesGallery.style.zIndex = "4";
-    storiesLevels.style.zIndex = "3";
-    const points = storiesSlotPoints();
-    const targetY = points.reduce((sum, point) => sum + point.y, 0) / points.length;
-    storiesCast = storiesPickCast(points.length, targetY);
-    applyStoriesTopicSlides(false);
-    const rest = storiesThumbs.filter(thumb => !storiesCast.includes(thumb));
-
-    storiesTl = gsap.timeline({
-        onComplete: () => {
-            storiesTopics.classList.add("is-ready");
-            storiesTopics.setAttribute("aria-hidden", "false");
-            gsap.set(storiesLevels, { visibility: "hidden" });
-            gsap.set(rest, { opacity: 0 });
-            switching = false; storiesFollow();
-        }
-    });
-    storiesTl
-        .to(storiesLevels, { opacity: 0, y: 14, duration: .32, ease: "power2.in" }, 0)
-        .to(rest, {
-            x: (_, thumb) => Number(thumb.dataset.x) * .9,
-            y: (_, thumb) => Number(thumb.dataset.y) * .86,
-            skewY: 0,
-            rotation: 0,
-            opacity: 0,
-            scale: .9,
-            duration: .62,
-            ease: "power2.inOut"
-        }, 0)
-        .to(storiesTopicReveals, {
-            opacity: 1,
-            y: 0,
-            duration: .55,
-            ease: "power2.out",
-            stagger: { each: .03 }
-        }, .3);
-
-    storiesCast.forEach((thumb, index) => {
-        const point = points[index];
-        storiesTl.to(thumb, {
-            x: point.x,
-            y: point.y,
-            width: point.w,
-            height: point.h,
-            skewY: 0,
-            rotation: 0,
-            scale: 1,
-            opacity: 1,
-            borderRadius: 14,
-            zIndex: 8,
-            duration: 1,
-            ease: "power3.inOut"
-        }, index * .04);
-    });
-}
-
-function hideStoriesTopics() {
-    if (storiesStep !== 4 || switching) return;
-    switching = true;
-    storiesTopicExit = true;
-    storiesTopics.classList.remove("is-ready");
-    storiesTopics.setAttribute("aria-hidden", "true");
-    if (storiesTl) storiesTl.kill();
-
-    const cast = storiesCast.slice();
-    cast.forEach(thumb => { if (thumb.dataset.src) thumb.src = thumb.dataset.src; });
-    const chartT = storiesChartT(storiesProgress);
-    const levelsT = storiesLevelsT(storiesProgress);
-    const chartCover = new Set(storiesChartCoverThumbs());
-    const levelsCover = new Set(storiesLevelsCoverThumbs());
-    const fly = new Set(storiesSideFlyThumbs(chartCover, levelsCover));
-    const amountOf = thumb => storiesThumbAmount(thumb, chartT, levelsT, chartCover, levelsCover, fly);
-    const rest = storiesThumbs.filter(thumb => !cast.includes(thumb));
-    const returning = [];
-    rest.forEach(thumb => {
-        const amount = amountOf(thumb);
-        if (amount > 0.02) storiesPlaceThumb(thumb, amount);
-        else returning.push(thumb);
-    });
-    storiesHoldThumbs = new Set([...returning, ...cast]);
-    storiesGallery.style.zIndex = "";
-    storiesLevels.style.zIndex = "";
-    gsap.set(storiesTopicReveals, { opacity: 0 });
-    gsap.set(storiesTopics, { visibility: "hidden" });
-    paintStoriesPanels(chartT, levelsT);
-
-    storiesTl = gsap.timeline({
-        onComplete: () => {
-            cast.forEach(thumb => { thumb.style.zIndex = ""; });
-            storiesCast = [];
-            storiesHoldThumbs = null;
-            storiesTopicExit = false;
-            storiesStep = 3;
-            switching = false; storiesFollow();
-        }
-    });
-    if (returning.length) {
-        storiesTl.to(returning, {
-            x: (_, thumb) => Number(thumb.dataset.x),
-            y: (_, thumb) => Number(thumb.dataset.y),
-            skewY: (_, thumb) => Number(thumb.dataset.skew),
-            rotation: 0,
-            opacity: 1,
-            scale: 1,
-            duration: .55,
-            ease: "power2.out"
-        }, 0);
-    }
-
-    cast.forEach((thumb, index) => {
-        const amount = amountOf(thumb);
-        storiesTl.to(thumb, {
-            x: Number(thumb.dataset.x),
-            y: Number(thumb.dataset.y),
-            width: Number(thumb.dataset.w),
-            height: Number(thumb.dataset.h),
-            skewY: Number(thumb.dataset.skew),
-            rotation: 0,
-            scale: 1 - amount * 0.14,
-            opacity: 1 - amount,
-            borderRadius: 8,
-            duration: .72,
-            ease: "power3.inOut"
-        }, index * .03);
-    });
-}
-
-resetStories();
-
-const storiesReduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-function storiesSplit(self) {
-    const total = self.end - self.start;
-    const extra = window.innerHeight * 1.2;
-    const main = Math.max(window.innerHeight, total - extra);
-    const y = self.progress * total;
-    return {
-        main: clamp(y / main, 0, 1),
-        exit: clamp((y - main) / extra, 0, 1)
-    };
-}
-
-function paintStoriesExit(exit) {
-    if (!storiesStage) return;
-    const iris = clamp(exit / STORIES_IRIS_END, 0, 1);
-    if (exit <= 0) {
-        gsap.set(storiesStage, { clearProps: "clipPath,opacity" });
-        gsap.set(stories, { backgroundColor: "#fff" });
-        storiesStage.style.pointerEvents = "";
-        return;
-    }
-    const radius = lerp(Math.hypot(window.innerWidth, window.innerHeight) * 0.5, 5, iris);
-    const ink = clamp(iris / 0.18, 0, 1);
-    gsap.set(storiesStage, {
-        clipPath: `circle(${radius}px at 50% 50%)`,
-        opacity: iris >= 0.98 ? 0 : 1
-    });
-    gsap.set(stories, {
-        backgroundColor: gsap.utils.interpolate("#ffffff", "#111111", ink)
-    });
-    storiesStage.style.pointerEvents = "none";
-}
-
-function syncStoriesScroll(self) {
-    const split = storiesSplit(self);
-    storiesProgress = split.main;
-    if (!storiesGalleryArmed && storiesScrolledIn(self) >= STORIES_GALLERY_SCROLL) {
-        storiesGalleryArmed = true;
-    }
-    const galleryIntro = storiesStep === 0 || (switching && storiesStep === 1 && !storiesTopicExit);
-    if (storiesGalleryArmed && storiesChartT(storiesProgress) > 0 && galleryIntro) {
-        settleStoriesGallery();
-    }
-    storiesWant = storiesGalleryArmed ? 1 : 0;
-    storiesFollow();
-    if (storiesTopicExit || (storiesGalleryArmed && (storiesStep === 1 || switching))) {
-        paintStoriesPanels(storiesChartT(storiesProgress), storiesLevelsT(storiesProgress), storiesTopicsT(storiesProgress), !switching || storiesTopicExit);
-    }
-    paintStoriesExit(split.exit);
-    placeScrollDotFromExit(split.exit);
-    paintScrollConnector();
-}
-
-if (!storiesReduce) {
-    const storiesTrigger = ScrollTrigger.create({
-        trigger: storiesScroll,
-        start: "top top",
-        end: "bottom bottom",
-        onLeaveBack: disarmStoriesGallery,
-        onUpdate: syncStoriesScroll
-    });
-    if (storiesTrigger.isActive) syncStoriesScroll(storiesTrigger);
-}
-
-}
 
 function scrollDrawLengths() {
     const noteLen = scrollDrawPath ? scrollDrawPath.getTotalLength() : 0;
@@ -1436,6 +1280,7 @@ function scrollDrawLengths() {
     return { noteLen, lpLen, total: noteLen + lpLen || 1 };
 }
 
+// 마스크 경로와 LP 경로를 하나의 길이로 연결합니다. getScreenCTM에는 LP의 translate도 포함됩니다.
 function scrollDotPoint(progress) {
     if (!scrollDrawPath) return null;
     const { noteLen, lpLen, total } = scrollDrawLengths();
@@ -1481,6 +1326,7 @@ function alignScrollDraw() {
     scrollDrawSvg.style.transform = `translate(${shift}px, ${scrollDrawHold}px)`;
 }
 
+// 2072/2520은 SVG 안의 레코드 중심 좌표입니다. 도안을 바꾸면 이 기준도 함께 확인합니다.
 function updateRecordHold() {
     if (scrollDrawMeasuring || !scrollDrawSvg || !scrollLpPath) {
         scrollDrawHold = 0;
@@ -1561,10 +1407,10 @@ function drawEndScroll() {
 function hideScrollExit() {
     if (scrollExitPath) scrollExitPath.style.opacity = "0";
     if (scrollExitStem) gsap.set(scrollExitStem, { opacity: 0, height: 0 });
-    if (scrollBloom) gsap.set(scrollBloom, { opacity: 0, scale: 1 });
     if (scrollDot && scrollDrawProgress >= 0.995) gsap.set(scrollDot, { opacity: 0, scale: 1 });
 }
 
+// 레코드 아래 연결선·점·확대 원은 동일한 화면 중앙 X축을 사용해야 선이 꺾이지 않습니다.
 function paintScrollExit() {
     if (!scrollExitPath || !scrollDrawPath || !scrollOpen || reduceMotion) return;
     const openRect = scrollOpen.getBoundingClientRect();
@@ -1625,7 +1471,6 @@ function paintScrollExit() {
     }
 
     const cover = Math.hypot(window.innerWidth, window.innerHeight) / 12 * 1.08;
-    if (scrollBloom) gsap.set(scrollBloom, { opacity: 0, scale: 1 });
 
     if (scrollDot && (!scrollDrawActive || scrollDrawProgress >= 1)) {
         if (showBloom) {
@@ -1657,6 +1502,7 @@ function setDrawOffset(path, offset) {
     path.setAttribute("stroke-dashoffset", offset);
 }
 
+// 마스크의 드러나는 길이와 점의 위치는 같은 진행률을 사용합니다. 측정 후에는 점도 다시 배치합니다.
 function initScrollDraw() {
     if (!scrollDrawSvg || !scrollDrawPath) return;
     if (scrollDot) document.body.appendChild(scrollDot);
@@ -1744,6 +1590,9 @@ function initScrollDraw() {
     }
 }
 
+// ============================================================================
+// 07. 동요: 미리 듣기, 제목 교체, 390곡의 두 정지 지점
+// ============================================================================
 const songScroll = document.querySelector(".song-scroll");
 const songStage = document.querySelector(".song-stage");
 const songIntro = document.querySelector(".song-intro");
@@ -1760,6 +1609,7 @@ const songHint = document.querySelector(".song-hint");
 const songDefaultHint = songHint ? songHint.textContent : "";
 const songAudio = new Audio();
 songAudio.preload = "none";
+// 주제 이름·곡 수·대표 이미지·음원은 이 배열에서 함께 수정합니다.
 const songCatalog = [
     { name: "세계 유명 동요", count: 131, image: "images/song-thumb1.png", audio: "mp3/music_cont01.mp3" },
     { name: "율동 동요", count: 13, image: "images/song-thumb2.png", audio: "mp3/music_cont02.mp3" },
@@ -1783,6 +1633,7 @@ function songAudioFailed() {
     if (songHint) songHint.textContent = "음악을 재생하지 못했어요. 주제를 다시 눌러주세요.";
 }
 
+// 곡 전환 요청 번호로 이전 play()의 늦은 실패 응답이 새 곡을 중단하지 못하게 합니다.
 function playSongAudio() {
     const request = ++songPlayRequest;
     const source = songCatalog[songIndex].audio;
@@ -1883,6 +1734,7 @@ function placeSongIntroScale() {
     });
 }
 
+// 흰 원이 커지는 동안 제목을 body로 옮겨 부모의 잘림과 고정 좌표 간섭을 피하고, 이후 원위치로 돌립니다.
 function paintSong() {
     if (!songScroll || !songIntro || !songPlayer || reduceMotion) return;
     placeSongIntroScale();
@@ -1960,10 +1812,12 @@ function initSong() {
     }
 }
 
+// 제목 교체와 첫 정지 지점이 같은 높이를 공유해야 390곡이 중앙에서 정확히 이어집니다.
 function songCompactHeight(content) {
     return Math.min(content.offsetHeight, Math.max(200, Math.min(300, window.innerHeight * 0.3)));
 }
 
+// pin은 바깥 컨테이너만 고정합니다. 실제 이동/펼침은 안쪽 content에만 적용해야 역방향 재진입이 튀지 않습니다.
 function initSongMix() {
     const content = document.querySelector(".song-content");
     const pin = content?.closest(".song-content-pin");
@@ -1977,6 +1831,7 @@ function initSongMix() {
     const closedHeight = () => songCompactHeight(content);
     const centeredTop = () => (window.innerHeight - closedHeight()) / 2;
     const expandedTop = () => Math.max(12, (window.innerHeight - content.offsetHeight) / 2);
+    // 패널을 위로 올린 만큼 다음 섹션 앞의 빈 공간도 줄입니다.
     const updateExpandedLift = () => {
         pin.style.setProperty("--song-expanded-lift", `${expandedTop() - centeredTop()}px`);
     };
@@ -1994,12 +1849,14 @@ function initSongMix() {
             end: () => `+=${Math.max(440, Math.min(720, window.innerHeight * 0.65))}`,
             pin,
             pinSpacing: true,
+            // 경계에 도달하기 전에 고정 위치를 선보정하면 역방향에서 순간 점프가 생깁니다.
             anticipatePin: 0,
             scrub: true,
             invalidateOnRefresh: true,
             onRefreshInit: updateExpandedLift,
             snap: {
                 snapTo: progress => {
+                    // 내려갈 때만 두 지점에 붙이고, 올라갈 때는 사용자의 입력을 그대로 따릅니다.
                     if (timeline.scrollTrigger.direction < 0) return progress;
                     if (progress <= 0.015 || progress >= 0.985) return Math.round(progress);
                     return progress < 0.22 ? 0.14 : progress < 0.94 ? 0.86 : 1;
@@ -2012,6 +1869,7 @@ function initSongMix() {
         }
     });
 
+    // 0~0.22: 중앙의 숫자 정지 / 0.22~0.72: 이동·펼침 / 이후: 펼친 패널 정지
     timeline.addLabel("number", 0.14);
     timeline.fromTo(content, { y: 0, clipPath: compactClip }, {
         y: () => expandedTop() - centeredTop(),
@@ -2045,6 +1903,7 @@ function initSongMix() {
     timeline.set({}, {}, 1);
 }
 
+// CSS의 is-song-handoff가 두 장면을 겹칩니다. 제목이 올라간 자리에 390곡 사각형이 들어옵니다.
 function initSongIntroFold() {
     const content = document.querySelector(".song-content");
     const pin = content?.closest(".song-content-pin");
@@ -2073,11 +1932,10 @@ function initSongIntroFold() {
     }, 0.1);
 }
 
-initSong();
-initSongIntroFold();
-initSongMix();
-initScrollDraw();
-
+// ============================================================================
+// 08. CLASS: 이용 절차, 소개 영상, 종류별 표
+// ============================================================================
+// 이용 절차 ol은 한 묶음으로, 화면에 1/3 들어오면 공개합니다. 제목 블록은 완전히 들어왔을 때 공개합니다.
 function initClassReveal() {
     const section = document.querySelector(".class-section");
     if (!section) return;
@@ -2089,7 +1947,7 @@ function initClassReveal() {
         queued = false;
         const viewportHeight = window.innerHeight;
         blocks.forEach(block => {
-            // Read the layout position so the reveal transform cannot shift its own trigger.
+            // 등장 효과의 translateY가 감지 위치를 바꾸지 않도록 레이아웃 좌표를 사용합니다.
             const top = block.offsetParent.getBoundingClientRect().top + block.offsetTop;
             const revealPoint = block.matches(".class-steps")
                 ? top + Math.min(block.offsetHeight, viewportHeight) / 3
@@ -2152,7 +2010,7 @@ function initClassContentReveal() {
 
         const types = document.querySelector(".class-types");
         if (types) {
-            // Reveal the title and table only after the video card is fully open.
+            // 영상이 완전히 펼쳐진 다음 CLASS 제목과 표를 공개합니다.
             unfold.fromTo(types, { autoAlpha: 0 }, {
                 autoAlpha: 1,
                 duration: 0.3,
@@ -2161,7 +2019,7 @@ function initClassContentReveal() {
         }
     }
 
-    // Keep each category and its rowspan label together as it enters the viewport.
+    // rowspan으로 묶인 종류 이름과 해당 행들은 하나의 단위로 나타냅니다.
     document.querySelectorAll(".class-table > tbody").forEach(group => {
         gsap.fromTo(group.querySelectorAll("th, td"), {
             autoAlpha: 0,
@@ -2181,6 +2039,7 @@ function initClassContentReveal() {
     });
 }
 
+// 클래스 선택은 최대 3개이며, 소개 영상은 native dialog의 열기/닫기와 함께 재생 상태를 정리합니다.
 function initClassSection() {
     initClassReveal();
     initClassContentReveal();
@@ -2221,8 +2080,10 @@ function initClassSection() {
     });
 }
 
-initClassSection();
-
+// ============================================================================
+// 09. 주요 학습자료: 일반 스크롤 목록과 상세 탭
+// ============================================================================
+// 여기는 pin이나 강제 스냅을 사용하지 않습니다. 현재 항목 강조와 키보드로 조작 가능한 상세 탭만 갱신합니다.
 function initLearningMaterials() {
     const section = document.querySelector(".materials-section");
     if (!section) return;
@@ -2297,4 +2158,19 @@ function initLearningMaterials() {
     });
 }
 
+// ============================================================================
+// 10. 실행 순서
+// ============================================================================
+// 동요의 겹침 설정 → 고정 구간 생성 → 선 좌표 측정 순서를 유지합니다.
+initHero();
+initPrinciplesIntro();
+initPrinciplesToggles();
+initInterviews();
+initResizeRestoration();
+initStories();
+initSong();
+initSongIntroFold();
+initSongMix();
+initScrollDraw();
+initClassSection();
 initLearningMaterials();

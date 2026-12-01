@@ -1,3 +1,4 @@
+/* ===== 01. 공통 초기화와 기본 글꼴 ===== */
 h1, h2, h3, h4, h5, h6,
 p, span, a, strong, em, b,
 ul, ol, li, dl, dt, dd,
@@ -37,6 +38,7 @@ img {
     -webkit-user-drag: none;
 }
 
+/* ===== 02. 첫 화면: 이미지와 PC 프레임 ===== */
 .story {
     display: grid;
     grid-template-columns: 55fr 45fr;
@@ -170,6 +172,7 @@ img {
     }
 }
 
+/* ===== 03. 교육 철학 ===== */
 .principles {
     position: relative;
     z-index: 3;
@@ -353,6 +356,7 @@ img {
     }
 }
 
+/* ===== 04. 회원 인터뷰 카드 ===== */
 .interview {
     --card-w: 340px;
     position: relative;
@@ -471,12 +475,6 @@ img {
     font-weight: 800;
     letter-spacing: -0.04em;
     line-height: 1.3;
-}
-
-.interview__head p {
-    margin: 16px 0 0;
-    color: #8b93a3;
-    font-size: 20px;
 }
 
 .interview__stage {
@@ -748,12 +746,6 @@ img {
         font-size: 34px;
     }
 
-    .interview__head p {
-        margin-right: 24px;
-        margin-left: 24px;
-        font-size: 17px;
-    }
-
     .interview__viewport {
         height: 600px;
     }
@@ -774,9 +766,9 @@ img {
     .interview__nav--next { right: 8px; }
 }
 
-/* ===== 동화 ===== */
+/* ===== 05. 동화 갤러리와 학습 구성 ===== */
 .stories-scroll {
-    /* 420vh는 기존 동화 스크롤, 뒤 120vh는 화면이 점으로 모이는 구간 */
+    /* 전체 640vh 중 마지막 120vh는 화면이 점으로 모이는 전환 구간 */
     height: 640vh;
     width: 100vw;
     margin-left: calc(50% - 50vw);
@@ -811,13 +803,6 @@ img {
     position: relative;
     z-index: 0;
     text-align: center;
-}
-
-.stories .stories-title p {
-    margin: 0 0 1vh;
-    font-size: clamp(15px, 1.25vw, 24px);
-    font-weight: 800;
-    color: #102957;
 }
 
 .stories .stories-title h3 {
@@ -898,9 +883,12 @@ img {
 .stories-bar,
 .song-ratio {
     display: flex;
-    height: clamp(58px, 7.2vh, 92px);
     border-radius: 999px;
     overflow: hidden;
+}
+
+.stories-bar {
+    height: clamp(58px, 7.2vh, 92px);
 }
 
 .stories-seg,
@@ -1259,6 +1247,7 @@ img {
     cursor: pointer;
 }
 
+/* ===== 06. 선 그리기와 LP → 흰 원 전환 ===== */
 .scroll-draw-section {
     position: relative;
     z-index: 6;
@@ -1341,20 +1330,7 @@ img {
     opacity: 0;
 }
 
-.scroll-open__bloom {
-    position: fixed;
-    top: 50%;
-    left: 50%;
-    z-index: 2;
-    width: 12px;
-    height: 12px;
-    margin: -6px 0 0 -6px;
-    border-radius: 50%;
-    background: #fff;
-    pointer-events: none;
-    opacity: 0;
-}
-
+/* ===== 07. 동요 소개와 미리 듣기 ===== */
 .song-scroll {
     position: relative;
     z-index: 9;
@@ -1547,50 +1523,6 @@ img {
     border-top: 1px solid #d4e4f7;
 }
 
-.song-player > .song-hint {
-    grid-column: 1 / -1;
-    margin: 0;
-    color: #526c8e;
-    font-size: 16px;
-    text-align: center;
-    white-space: normal;
-    overflow: visible;
-}
-
-.song-content .song-deck {
-    --sleeve: min(280px, 21vw);
-    --disc: calc(var(--sleeve) * .88);
-    --peek: calc(var(--sleeve) * .15);
-    margin: 0 auto;
-}
-
-.song-content .song-sleeve-copy b {
-    font-size: max(18px, calc(var(--sleeve) * .14));
-}
-
-.song-content .song-sleeve-copy span {
-    font-size: max(14px, calc(var(--sleeve) * .078));
-}
-
-.song-content .song-details {
-    grid-column: 1 / -1;
-}
-
-.song-content .song-notes {
-    gap: 12px;
-    padding: 8px 0 0;
-    color: #62758f;
-    font-size: 16px;
-}
-
-.song-content .song-notes strong {
-    color: #223550;
-}
-
-.song-content .song-actions a {
-    background: #fff;
-}
-
 @media (min-width: 901px) {
     .song-content.is-two-stop {
         padding: clamp(24px, 3vh, 40px) clamp(24px, 3.5vw, 48px);
@@ -1667,14 +1599,14 @@ img {
 }
 
 .song-deck {
-    --sleeve: min(24vw, 36vh);
-    --disc: min(21.2vw, 31.5vh);
-    --peek: min(3.6vw, 5.4vh);
+    --sleeve: min(280px, 21vw);
+    --disc: calc(var(--sleeve) * .88);
+    --peek: calc(var(--sleeve) * .15);
     --slide: calc(var(--disc) * .72);
     position: relative;
-    flex: none;
     width: calc(var(--sleeve) + var(--peek) + var(--slide));
     height: var(--sleeve);
+    margin: 0 auto;
 }
 
 .song-vinyl {
@@ -1771,7 +1703,7 @@ img {
 }
 
 .song-sleeve-copy b {
-    font-size: calc(var(--sleeve) * .14);
+    font-size: max(18px, calc(var(--sleeve) * .14));
     font-weight: 900;
     line-height: 1.12;
     letter-spacing: -0.06em;
@@ -1780,7 +1712,7 @@ img {
 
 .song-sleeve-copy span {
     margin-top: calc(var(--sleeve) * .045);
-    font-size: calc(var(--sleeve) * .078);
+    font-size: max(14px, calc(var(--sleeve) * .078));
     font-weight: 800;
     line-height: 1.2;
     letter-spacing: -0.04em;
@@ -1788,17 +1720,19 @@ img {
 }
 
 .song-topics-area {
-    flex: 1 1 560px;
     min-width: 0;
 }
 
 .song-hint {
-    margin: 0 0 1.6vh;
-    font-size: clamp(13px, 1vw, 16px);
+    margin: 0;
+    font-size: 16px;
     font-weight: 600;
-    color: #6d645b;
-    white-space: nowrap;
+    color: #526c8e;
+    white-space: normal;
     overflow-x: auto;
+    grid-column: 1 / -1;
+    text-align: center;
+    overflow: visible;
 }
 
 .song-topics {
@@ -1897,19 +1831,19 @@ img {
 }
 
 .song-details {
-    flex: 0 0 100%;
     min-width: 0;
+    grid-column: 1 / -1;
 }
 
 .song-notes {
     display: grid;
-    gap: 20px;
+    gap: 12px;
     margin: 0;
-    padding: clamp(28px, 4vh, 48px) 0;
+    padding: 8px 0 0;
     list-style-position: inside;
     text-align: center;
-    color: #6d645b;
-    font-size: clamp(17px, 1.3vw, 22px);
+    color: #62758f;
+    font-size: 16px;
     line-height: 1.75;
     letter-spacing: -.03em;
     word-break: keep-all;
@@ -1917,7 +1851,7 @@ img {
 }
 
 .song-notes strong {
-    color: #1c1917;
+    color: #223550;
     font-weight: 700;
 }
 
@@ -1938,7 +1872,7 @@ img {
     padding: 16px 36px;
     border: 1px solid #26a8ff;
     border-radius: 999px;
-    background: #e5f6ff;
+    background: #fff;
     color: #159cff;
     font-size: clamp(18px, 1.3vw, 22px);
     font-weight: 600;
@@ -1955,7 +1889,11 @@ img {
     outline-offset: 4px;
 }
 
-/* ===== 리틀팍스 CLASS ===== */
+@keyframes song-spin {
+    to { transform: rotate(360deg); }
+}
+
+/* ===== 08. 리틀팍스 CLASS ===== */
 .class-section {
     --class-blue: #2f7ef6;
     --class-ink: #19263c;
@@ -2496,7 +2434,113 @@ html.class-video-open {
     background: #0b172bd6;
 }
 
-/* ===== 주요 학습자료 ===== */
+.class-video-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 16px 22px;
+}
+
+.class-video-toolbar h2 {
+    font-size: 20px;
+    letter-spacing: -.03em;
+}
+
+.class-video-toolbar button {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: #f0f4fa;
+    color: #19263c;
+    font: inherit;
+    font-size: 30px;
+    cursor: pointer;
+}
+
+.class-video-dialog video {
+    display: block;
+    width: 100%;
+    max-height: 68vh;
+    aspect-ratio: 16 / 9;
+    background: #111;
+}
+
+.class-video-fallback {
+    display: block;
+    padding: 18px 22px;
+    color: #2f7ef6;
+    font-size: 14px;
+    text-align: right;
+}
+
+@media (max-width: 800px) {
+    .class-section {
+        padding-bottom: 80px;
+    }
+
+    .class-section-heading > span {
+        display: none;
+    }
+
+    .class-step {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 28px;
+        min-height: 0;
+        padding: 0 0 60px 64px;
+    }
+
+    .class-step-copy > p {
+        max-width: none;
+        font-size: 16px;
+    }
+
+    .class-choices,
+    .class-calendar,
+    .class-rewards {
+        margin-top: 0;
+    }
+
+    .class-choice-grid {
+        gap: 10px;
+    }
+
+    .class-choice-grid label {
+        gap: 8px;
+        padding: 10px 8px;
+    }
+
+    .class-rewards-body {
+        grid-template-columns: 1fr;
+        gap: 16px;
+    }
+
+    .class-calendar-grid {
+        gap: 14px 4px;
+    }
+
+    .class-calendar-grid > span {
+        width: 24px;
+        height: 24px;
+    }
+
+    .class-video-card {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 28px;
+        margin: 60px 0;
+        padding: 28px 22px;
+    }
+
+    .class-video-preview {
+        padding: 8px;
+    }
+}
+
+/* ===== 09. 주요 학습자료 ===== */
 .materials-section {
     --materials-blue: #1687ff;
     width: min(1260px, 100%);
@@ -2566,6 +2610,7 @@ html.class-video-open {
     border-top: 1px solid #e7ebef;
     border-left: 3px solid transparent;
     transition: background-color .45s ease, border-color .45s ease;
+    scroll-margin-top: 32px;
 }
 
 .materials-item.is-active {
@@ -2678,10 +2723,6 @@ html.class-video-open {
     outline-offset: 5px;
 }
 
-.materials-item {
-    scroll-margin-top: 32px;
-}
-
 @media (max-width: 1100px) {
     .materials-item {
         grid-template-columns: 1fr;
@@ -2730,116 +2771,7 @@ html.class-video-open {
     }
 }
 
-.class-video-toolbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 20px;
-    padding: 16px 22px;
-}
-
-.class-video-toolbar h2 {
-    font-size: 20px;
-    letter-spacing: -.03em;
-}
-
-.class-video-toolbar button {
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    padding: 0;
-    border: 0;
-    border-radius: 50%;
-    background: #f0f4fa;
-    color: #19263c;
-    font: inherit;
-    font-size: 30px;
-    cursor: pointer;
-}
-
-.class-video-dialog video {
-    display: block;
-    width: 100%;
-    max-height: 68vh;
-    aspect-ratio: 16 / 9;
-    background: #111;
-}
-
-.class-video-fallback {
-    display: block;
-    padding: 18px 22px;
-    color: #2f7ef6;
-    font-size: 14px;
-    text-align: right;
-}
-
-@media (max-width: 800px) {
-    .class-section {
-        padding-bottom: 80px;
-    }
-
-    .class-section-heading > span {
-        display: none;
-    }
-
-    .class-step {
-        grid-template-columns: minmax(0, 1fr);
-        gap: 28px;
-        min-height: 0;
-        padding: 0 0 60px 64px;
-    }
-
-    .class-step-copy > p {
-        max-width: none;
-        font-size: 16px;
-    }
-
-    .class-choices,
-    .class-calendar,
-    .class-rewards {
-        margin-top: 0;
-    }
-
-    .class-choice-grid {
-        gap: 10px;
-    }
-
-    .class-choice-grid label {
-        gap: 8px;
-        padding: 10px 8px;
-    }
-
-    .class-rewards-body {
-        grid-template-columns: 1fr;
-        gap: 16px;
-    }
-
-    .class-calendar-grid {
-        gap: 14px 4px;
-    }
-
-    .class-calendar-grid > span {
-        width: 24px;
-        height: 24px;
-    }
-
-    .class-video-card {
-        grid-template-columns: minmax(0, 1fr);
-        gap: 28px;
-        margin: 60px 0;
-        padding: 28px 22px;
-    }
-
-    .class-video-preview {
-        padding: 8px;
-    }
-}
-
-@keyframes song-spin {
-    to { transform: rotate(360deg); }
-}
-
+/* ===== 10. 동화·동요의 모션 감소 설정 ===== */
 @media (prefers-reduced-motion: reduce) {
     .stories-scroll {
         height: auto;
@@ -2849,28 +2781,15 @@ html.class-video-open {
         position: relative;
     }
 
-    .scroll-open,
-    .song-scroll {
+    .scroll-open {
         height: auto;
         background: #fff;
     }
 
     .song-stage {
         position: relative;
-        height: auto;
-        display: flex;
-        flex-direction: column;
         gap: 8vh;
         padding: 12vh 0;
-    }
-
-    .song-intro,
-    .song-player {
-        min-height: 0;
-    }
-
-    .song-intro.is-cover {
-        position: static;
     }
 
     .song-intro-pin {
@@ -2882,9 +2801,12 @@ html.class-video-open {
         height: auto;
     }
 
+    .song-intro.is-cover {
+        position: static;
+    }
+
     .scroll-exit,
-    .scroll-exit__stem,
-    .scroll-open__bloom {
+    .scroll-exit__stem {
         display: none;
     }
 }
