@@ -1471,10 +1471,13 @@ function connectorGrow() {
 }
 
 function alignScrollDraw() {
-    if (!scrollDrawSvg) return;
+    if (!scrollDrawSvg || !scrollDrawPath) return;
     const width = scrollDrawSvg.getBoundingClientRect().width;
     if (!width) return;
-    const shift = width / 2 - (493 / 941) * width;
+    const start = scrollDrawPath.getPointAtLength(0);
+    const section = scrollDrawSvg.parentElement.getBoundingClientRect();
+    const viewportShift = window.innerWidth / 2 - (section.left + section.width / 2);
+    const shift = viewportShift + width / 2 - (start.x / scrollDrawSvg.viewBox.baseVal.width) * width;
     scrollDrawSvg.style.transform = `translate(${shift}px, ${scrollDrawHold}px)`;
 }
 
@@ -1571,7 +1574,6 @@ function paintScrollExit() {
     }
 
     const end = scrollDotPoint(1);
-    const prev = scrollDotPoint(0.992);
     if (!end) return;
 
     const scroll = window.scrollY;
@@ -1580,38 +1582,27 @@ function paintScrollExit() {
     const start = drawEndScroll();
     const openTop = openRect.top + scroll;
     const available = Math.max(window.innerHeight * 0.34, openTop - start);
-    const curveScroll = Math.min(window.innerHeight * 0.16, available * 0.42);
+    const drawScroll = Math.min(window.innerHeight * 0.16, available * 0.42);
     const endY0 = pageEndY - start;
-    const drop = Math.max(window.innerHeight * 0.28, window.innerHeight * 0.36 - endY0 + curveScroll);
+    const drop = Math.max(window.innerHeight * 0.28, window.innerHeight * 0.36 - endY0 + drawScroll);
     const pageArriveY = pageEndY + drop;
-    const handle = Math.min(Math.max(drop, 80) * 0.46, window.innerHeight * 0.42);
-    const leave = Math.min(110, handle);
-    let leaveX = 0;
-    let leaveY = 1;
-    if (prev) {
-        const dx = end.x - prev.x;
-        const dy = end.y - prev.y;
-        const mag = Math.hypot(dx, dy) || 1;
-        leaveX = dx / mag;
-        leaveY = dy / mag;
-    }
 
     const yOf = pageY => pageY - scroll;
     const endScreenY = yOf(pageEndY);
     const stroke = exitStrokeWidth();
     const bridgeOverlap = Math.max(12, stroke * 4);
     const bridgeStart = Math.min(endScreenY, openRect.top) - bridgeOverlap;
-    scrollExitPath.setAttribute("d", `M ${end.x} ${bridgeStart} L ${end.x} ${endScreenY} C ${end.x + leaveX * leave} ${endScreenY + leaveY * leave} ${centerX} ${yOf(pageArriveY - handle)} ${centerX} ${yOf(pageArriveY)}`);
+    scrollExitPath.setAttribute("d", `M ${centerX} ${bridgeStart} V ${yOf(pageArriveY)}`);
     const length = scrollExitPath.getTotalLength() || 1;
     const bridgeLen = Math.min(length, Math.max(0, endScreenY - bridgeStart));
-    const curveT = clamp((scroll - start) / curveScroll, 0, 1);
-    const drawn = bridgeLen + (length - bridgeLen) * curveT;
+    const drawT = clamp((scroll - start) / drawScroll, 0, 1);
+    const drawn = bridgeLen + (length - bridgeLen) * drawT;
     scrollExitPath.style.strokeWidth = stroke + "px";
     scrollExitPath.style.strokeDasharray = `${length} ${length}`;
     scrollExitPath.style.strokeDashoffset = String(length - drawn);
     scrollExitPath.style.opacity = drawn > 1 ? "1" : "0";
 
-    const straightT = clamp((scroll - (start + curveScroll)) / Math.max(1, available - curveScroll), 0, 1);
+    const straightT = clamp((scroll - (start + drawScroll)) / Math.max(1, available - drawScroll), 0, 1);
     const travel = Math.max(1, scrollOpen.offsetHeight - window.innerHeight);
     const bloomT = clamp((scroll - openTop) / travel, 0, 1);
     const showBloom = scroll >= openTop && openRect.bottom > 0 && straightT >= 1;
@@ -1626,10 +1617,10 @@ function paintScrollExit() {
         scrollExitStem.style.width = stroke + "px";
         gsap.set(scrollExitStem, {
             x: centerX,
-            y: arriveY - (curveT >= 1 ? stemOverlap : 0),
+            y: arriveY - (drawT >= 1 ? stemOverlap : 0),
             xPercent: -50,
-            height: stemHeight + (curveT >= 1 ? stemOverlap : 0),
-            opacity: curveT >= 1 && stemHeight > 1 ? 1 : 0
+            height: stemHeight + (drawT >= 1 ? stemOverlap : 0),
+            opacity: drawT >= 1 && stemHeight > 1 ? 1 : 0
         });
     }
 
@@ -1645,7 +1636,7 @@ function paintScrollExit() {
                 opacity: 1,
                 transformOrigin: "50% 50%"
             });
-        } else if (curveT < 1) {
+        } else if (drawT < 1) {
             const tip = scrollExitPath.getPointAtLength(Math.min(length, drawn));
             gsap.set(scrollDot, { x: tip.x, y: tip.y, scale: 1, opacity: 1 });
         } else {
@@ -1700,6 +1691,7 @@ function initScrollDraw() {
         updateRecordHold();
         alignScrollDraw();
         paintScrollConnector();
+        if (draw && draw.isActive) placeScrollDot(draw.progress);
         paintScrollExit();
     };
     ScrollTrigger.addEventListener("refresh", repaintScrollDraw);
@@ -1968,76 +1960,117 @@ function initSong() {
     }
 }
 
-function initSongMix() {
-    const mix = document.querySelector(".song-mix");
-    const panel = document.querySelector(".song-mix-panel");
-    const inner = document.querySelector(".song-mix-inner");
-    const head = document.querySelector(".song-mix-head");
-    const title = document.querySelector(".song-mix-head h3");
-    const rest = [".song-mix-date", ".song-mix-card", ".song-mix-note"].map(selector => document.querySelector(selector));
-    if (!mix || !panel || !inner || !head || !title || rest.some(item => !item) || reduceMotion) return;
+function songCompactHeight(content) {
+    return Math.min(content.offsetHeight, Math.max(200, Math.min(300, window.innerHeight * 0.3)));
+}
 
-    gsap.set(inner, { xPercent: -50, yPercent: -50 });
+function initSongMix() {
+    const content = document.querySelector(".song-content");
+    const pin = content?.closest(".song-content-pin");
+    const title = content?.querySelector(".song-mix-head h3");
+    const player = content?.querySelector(".song-player");
+    const rest = content ? [...content.querySelectorAll(".song-mix-date, .song-mix-card, .song-mix-note")] : [];
+    if (!content || !pin || !title || !player || reduceMotion) return;
+
+    content.classList.add("is-two-stop");
+    pin.classList.add("is-two-stop-pin");
+    const closedHeight = () => songCompactHeight(content);
+    const centeredTop = () => (window.innerHeight - closedHeight()) / 2;
+    const expandedTop = () => Math.max(12, (window.innerHeight - content.offsetHeight) / 2);
+    const updateExpandedLift = () => {
+        pin.style.setProperty("--song-expanded-lift", `${expandedTop() - centeredTop()}px`);
+    };
+    updateExpandedLift();
+    const compactClip = () => {
+        const width = Math.min(content.clientWidth, 880, window.innerWidth * 0.84);
+        const inset = (content.clientWidth - width) / 2;
+        return `inset(0px ${inset}px ${Math.max(0, content.offsetHeight - closedHeight())}px ${inset}px round 24px)`;
+    };
     const timeline = gsap.timeline({
-        defaults: { ease: "none" },
         scrollTrigger: {
-            trigger: mix,
-            start: "top top",
-            end: "bottom bottom",
-            scrub: 0.25,
-            invalidateOnRefresh: true
+            id: "song-content-stops",
+            trigger: pin,
+            start: () => `top ${centeredTop()}px`,
+            end: () => `+=${Math.max(440, Math.min(720, window.innerHeight * 0.65))}`,
+            pin,
+            pinSpacing: true,
+            anticipatePin: 0,
+            scrub: true,
+            invalidateOnRefresh: true,
+            onRefreshInit: updateExpandedLift,
+            snap: {
+                snapTo: progress => {
+                    if (timeline.scrollTrigger.direction < 0) return progress;
+                    if (progress <= 0.015 || progress >= 0.985) return Math.round(progress);
+                    return progress < 0.22 ? 0.14 : progress < 0.94 ? 0.86 : 1;
+                },
+                delay: 0.1,
+                duration: { min: 0.12, max: 0.24 },
+                ease: "power2.out",
+                inertia: false
+            }
         }
     });
-    const barWidth = () => Math.min(880, window.innerWidth * 0.74);
-    const barHeight = () => Math.min(110, Math.max(64, window.innerHeight * 0.1));
-    timeline.fromTo(panel, {
-        opacity: 0,
-        y: () => window.innerHeight * 0.55
+
+    timeline.addLabel("number", 0.14);
+    timeline.fromTo(content, { y: 0, clipPath: compactClip }, {
+        y: () => expandedTop() - centeredTop(),
+        clipPath: "inset(0px 0px 0px 0px round 32px)",
+        duration: 0.5,
+        ease: "power2.inOut"
+    }, 0.22);
+    timeline.fromTo(title, {
+        x: () => content.clientWidth / 2 - title.offsetLeft - title.offsetWidth / 2,
+        y: () => closedHeight() / 2 - title.offsetTop - title.offsetHeight / 2
     }, {
-        opacity: 1,
+        x: 0,
         y: 0,
-        ease: "power2.out",
-        duration: 0.32
-    }, 0);
-    // 390곡이 중앙에 도착한 뒤 스크롤 구간을 두고 배경을 확장한다.
-    timeline.fromTo(panel, {
-        width: barWidth,
-        height: barHeight,
-        borderRadius: 10
-    }, {
-        width: () => window.innerWidth,
-        height: () => window.innerHeight,
-        borderRadius: 0,
-        ease: "power3.inOut",
-        duration: 0.24,
-        immediateRender: false
-    }, 0.52);
-    timeline.fromTo(head, {
-        y: () => inner.offsetHeight / 2 - (head.offsetTop + title.offsetHeight / 2)
-    }, {
+        duration: 0.4,
+        ease: "power2.inOut"
+    }, 0.22);
+    timeline.fromTo(rest, { autoAlpha: 0, y: 20 }, {
+        autoAlpha: 1,
         y: 0,
-        ease: "power2.inOut",
-        duration: 0.18
-    }, 0.7);
-    timeline.fromTo(rest, { opacity: 0, y: 36 }, { opacity: 1, y: 0, ease: "power2.out", duration: 0.12, stagger: 0.04, immediateRender: false }, 0.8);
+        duration: 0.18,
+        stagger: 0.04,
+        ease: "power2.out"
+    }, 0.4);
+    timeline.fromTo(player, { autoAlpha: 0, y: 28 }, {
+        autoAlpha: 1,
+        y: 0,
+        duration: 0.22,
+        ease: "power2.out"
+    }, 0.5);
+    timeline.addLabel("expanded", 0.86);
     timeline.set({}, {}, 1);
 }
 
 function initSongIntroFold() {
-    const mix = document.querySelector(".song-mix");
+    const content = document.querySelector(".song-content");
+    const pin = content?.closest(".song-content-pin");
     const fold = document.querySelector(".song-intro-fold");
-    if (!mix || !fold || reduceMotion) return;
+    if (!content || !pin || !fold || !songStage || reduceMotion) return;
 
-    gsap.timeline({
-        defaults: { ease: "power2.out" },
+    songStage.classList.add("is-song-handoff");
+    const timeline = gsap.timeline({
         scrollTrigger: {
-            trigger: mix,
-            start: "top top",
-            end: () => `+=${window.innerHeight * 0.65}`,
-            scrub: 0.5,
+            trigger: pin,
+            start: "top 85%",
+            end: () => `top ${(window.innerHeight - songCompactHeight(content)) / 2}px`,
+            scrub: 0.35,
             invalidateOnRefresh: true
         }
-    }).to(fold, { opacity: 0, y: -28, duration: 1 });
+    });
+    timeline.fromTo(fold, { autoAlpha: 1 }, {
+        autoAlpha: 0,
+        duration: 0.35,
+        ease: "power1.out"
+    }, 0.65);
+    timeline.fromTo(content, { autoAlpha: 0 }, {
+        autoAlpha: 1,
+        duration: 0.35,
+        ease: "power1.out"
+    }, 0.1);
 }
 
 initSong();
@@ -2189,3 +2222,79 @@ function initClassSection() {
 }
 
 initClassSection();
+
+function initLearningMaterials() {
+    const section = document.querySelector(".materials-section");
+    if (!section) return;
+    const items = [...section.querySelectorAll(".materials-item")];
+    const current = section.querySelector("#materialsCurrent");
+    let activeIndex = -1;
+
+    items.forEach(item => {
+        const tablist = item.querySelector(".materials-tabs");
+        if (!tablist) return;
+        const tabs = [...tablist.querySelectorAll('[role="tab"]')];
+        const panels = [...item.querySelectorAll('[role="tabpanel"]')];
+        const selectTab = index => {
+            tabs.forEach((tab, tabIndex) => {
+                const selected = tabIndex === index;
+                tab.setAttribute("aria-selected", String(selected));
+                tab.tabIndex = selected ? 0 : -1;
+                panels[tabIndex].hidden = !selected;
+            });
+        };
+        item.classList.add("has-material-tabs");
+        tablist.hidden = false;
+        tabs.forEach((tab, index) => {
+            tab.addEventListener("click", () => selectTab(index));
+            tab.addEventListener("keydown", event => {
+                let next = index;
+                if (event.key === "ArrowRight") next = (index + 1) % tabs.length;
+                else if (event.key === "ArrowLeft") next = (index - 1 + tabs.length) % tabs.length;
+                else if (event.key === "Home") next = 0;
+                else if (event.key === "End") next = tabs.length - 1;
+                else return;
+                event.preventDefault();
+                selectTab(next);
+                tabs[next].focus();
+            });
+        });
+        selectTab(0);
+    });
+
+    const activate = index => {
+        if (index === activeIndex) return;
+        activeIndex = index;
+        items.forEach((item, itemIndex) => {
+            item.classList.toggle("is-active", itemIndex === index);
+        });
+        current.textContent = String(index + 1).padStart(2, "0");
+    };
+
+    activate(0);
+    items.forEach((item, index) => {
+        ScrollTrigger.create({
+            trigger: item,
+            start: "top 45%",
+            end: "bottom 45%",
+            onEnter: () => activate(index),
+            onEnterBack: () => activate(index)
+        });
+
+        if (!reduceMotion) {
+            gsap.fromTo(item, { autoAlpha: 0, y: 18 }, {
+                autoAlpha: 1,
+                y: 0,
+                duration: 0.45,
+                ease: "power2.out",
+                scrollTrigger: {
+                    trigger: item,
+                    start: "top 92%",
+                    toggleActions: "play none none reverse"
+                }
+            });
+        }
+    });
+}
+
+initLearningMaterials();
