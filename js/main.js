@@ -2159,7 +2159,157 @@ function initLearningMaterials() {
 }
 
 // ============================================================================
-// 10. 실행 순서
+// 10. 동기부여 이벤트: 고정 메뉴, 현재 항목, 본문 등장 효과
+// ============================================================================
+// 원본의 네 이벤트는 HTML에서 관리하며, 일반 스크롤로 순서대로 읽을 수 있습니다.
+function initMotivationEvents() {
+    const section = document.querySelector(".events-section");
+    if (!section) return;
+    const cards = [...section.querySelectorAll(".events-card")];
+    const links = [...section.querySelectorAll(".events-nav a")];
+    const navigation = section.querySelector(".events-navigation");
+    let activeIndex = -1;
+    const activate = index => {
+        if (index === activeIndex) return;
+        activeIndex = index;
+        links.forEach((link, linkIndex) => {
+            if (linkIndex === index) link.setAttribute("aria-current", "true");
+            else link.removeAttribute("aria-current");
+        });
+    };
+    const updateCurrent = () => {
+        // 고정 메뉴 바로 아래로 제목이 들어오면 현재 항목을 바꿉니다.
+        const line = navigation.offsetHeight + 25;
+        let index = 0;
+        cards.forEach((card, cardIndex) => {
+            if (card.getBoundingClientRect().top <= line) index = cardIndex;
+        });
+        activate(index);
+    };
+    const refreshNavigation = () => {
+        // 모바일의 두 줄 메뉴 높이까지 반영해 링크 이동 시 제목이 가려지지 않게 합니다.
+        section.style.setProperty("--events-nav-height", `${navigation.offsetHeight}px`);
+        updateCurrent();
+    };
+    refreshNavigation();
+    // 이벤트 메뉴 이동에만 부드러운 스크롤을 적용합니다.
+    // scroll-margin-top으로 고정 메뉴 높이를 반영하며, 모션 감소 설정에서는 즉시 이동합니다.
+    links.forEach(link => {
+        link.addEventListener("click", event => {
+            if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            const target = cards.find(card => `#${card.id}` === link.hash);
+            if (!target) return;
+            event.preventDefault();
+            target.scrollIntoView({ behavior: reduceMotion ? "instant" : "smooth", block: "start" });
+            if (window.location.hash !== link.hash) history.pushState(null, "", link.hash);
+        });
+    });
+    ScrollTrigger.create({
+        trigger: section,
+        start: "top bottom",
+        end: "bottom top",
+        onUpdate: updateCurrent,
+        onRefresh: refreshNavigation
+    });
+
+    cards.forEach(card => {
+        if (reduceMotion) return;
+
+        gsap.fromTo(card.querySelectorAll("h3, .events-copy p, .events-artwork"), {
+            autoAlpha: 0,
+            y: 20
+        }, {
+            autoAlpha: 1,
+            y: 0,
+            duration: 0.5,
+            stagger: 0.08,
+            ease: "power2.out",
+            scrollTrigger: {
+                trigger: card,
+                start: "top 90%",
+                toggleActions: "play none none reverse"
+            }
+        });
+    });
+}
+
+// ============================================================================
+// 11. 회비 안내: 기간 선택, 금액 전환, 스크롤 등장 효과
+// ============================================================================
+function initMembership() {
+    const section = document.querySelector(".membership-section");
+    if (!section) return;
+    const options = [...section.querySelectorAll('input[name="membership-period"]')];
+    const selected = options.find(option => option.checked);
+    if (!selected) return;
+
+    const numberFormat = new Intl.NumberFormat("ko-KR");
+    const months = section.querySelector("#membershipMonths");
+    const days = section.querySelector("#membershipDays");
+    const original = section.querySelector("#membershipOriginal");
+    const discount = section.querySelector("#membershipDiscount");
+    const announcement = section.querySelector("#membershipAnnouncement");
+    const total = section.querySelector("#membershipTotal");
+    const monthly = section.querySelector("#membershipMonthly");
+    const saving = section.querySelector("#membershipSaving");
+
+    // 회비는 HTML의 data-*만 읽습니다. 월 환산은 총액 ÷ 개월 수를 원 단위로 반올림합니다.
+    const amountsFor = option => {
+        const price = Number(option.dataset.price);
+        return {
+            total: price,
+            monthly: Math.round(price / Number(option.value)),
+            saving: Number(option.dataset.original) - price
+        };
+    };
+    const amounts = amountsFor(selected);
+    const renderAmounts = () => {
+        total.textContent = numberFormat.format(Math.round(amounts.total));
+        monthly.textContent = numberFormat.format(Math.round(amounts.monthly));
+        saving.textContent = numberFormat.format(Math.round(amounts.saving));
+    };
+    const selectPeriod = (option, announce = true) => {
+        const next = amountsFor(option);
+        months.textContent = option.value;
+        days.textContent = `${option.dataset.days}일 이용`;
+        original.hidden = option.dataset.discount === "0";
+        original.textContent = `${numberFormat.format(Number(option.dataset.original))}원`;
+        discount.textContent = option.dataset.discount === "0" ? "기본 요금" : `${option.dataset.discount}% 할인`;
+
+        // 빠르게 기간을 바꿔도 이전 애니메이션이 새 금액을 덮어쓰지 않도록 중단합니다.
+        gsap.killTweensOf(amounts);
+        if (reduceMotion || !announce) {
+            Object.assign(amounts, next);
+            renderAmounts();
+        } else {
+            gsap.to(amounts, { ...next, duration: 0.45, ease: "power2.out", onUpdate: renderAmounts });
+        }
+
+        // 숫자 애니메이션의 중간값 대신 최종 선택 금액만 보조기기에 알립니다.
+        if (announce) {
+            announcement.textContent = `${option.value}개월, ${option.dataset.days}일 이용. 총 ${numberFormat.format(next.total)}원, 월 환산 ${numberFormat.format(next.monthly)}원, 할인액 ${numberFormat.format(next.saving)}원.`;
+        }
+    };
+    selectPeriod(selected, false);
+    // 네이티브 라디오를 사용해 Tab과 방향키로도 기간을 선택할 수 있습니다.
+    options.forEach(option => option.addEventListener("change", () => selectPeriod(option)));
+
+    if (reduceMotion) return;
+    // 각 블록이 화면에 들어올 때 공개합니다. 이 섹션은 pin이나 스크롤 잠금을 사용하지 않습니다.
+    // visibility는 숨기지 않아 아직 화면 밖에 있는 라디오와 링크에도 키보드로 접근할 수 있습니다.
+    section.querySelectorAll(".membership-header, .membership-option, .membership-summary, .membership-note").forEach(block => {
+        gsap.fromTo(block, { opacity: 0, y: 24 }, {
+            opacity: 1,
+            y: 0,
+            duration: 0.55,
+            ease: "power2.out",
+            scrollTrigger: { trigger: block, start: "top 92%", toggleActions: "play none none reverse" }
+        });
+    });
+}
+
+// ============================================================================
+// 12. 실행 순서
 // ============================================================================
 // 동요의 겹침 설정 → 고정 구간 생성 → 선 좌표 측정 순서를 유지합니다.
 initHero();
@@ -2174,3 +2324,5 @@ initSongMix();
 initScrollDraw();
 initClassSection();
 initLearningMaterials();
+initMotivationEvents();
+initMembership();

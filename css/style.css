@@ -16,6 +16,9 @@ table, caption, th, td {
 
 :root {
     --page-pad: 10vw;
+    /* 콘텐츠 섹션 사이 간격과 배경 안쪽 여백을 공통으로 조절합니다. */
+    --section-gap: clamp(160px, 22vh, 280px);
+    --section-padding: clamp(96px, 10vw, 144px);
 }
 
 html,
@@ -176,7 +179,7 @@ img {
 .principles {
     position: relative;
     z-index: 3;
-    margin-top: clamp(140px, 18vh, 240px);
+    margin-top: var(--section-gap);
     background: #fff;
 }
 
@@ -362,8 +365,8 @@ img {
     position: relative;
     /* width: 100vw;
     margin-left: calc(50% - 50vw); */
-    margin-top: clamp(140px, 18vh, 240px);
-    padding: 88px 0 0;
+    margin-top: var(--section-gap);
+    padding: var(--section-padding) 0 0;
     background: #fff;
 }
 
@@ -375,7 +378,7 @@ img {
 
 #merits {
     --card-w: min(520px, max(300px, calc((100% - 120px) / 4)));
-    padding-bottom: 88px;
+    padding-bottom: var(--section-padding);
 }
 
 #interview,
@@ -399,7 +402,7 @@ img {
 }
 
 #interview {
-    padding-bottom: 80px;
+    padding-bottom: var(--section-padding);
 }
 
 #interview::before {
@@ -418,10 +421,11 @@ img {
 #stories,
 #merits {
     margin-top: 0;
+    padding-top: var(--section-padding);
 }
 
 #stories {
-    padding-bottom: 80px;
+    padding-bottom: var(--section-padding);
 }
 
 #stories::before {
@@ -728,7 +732,6 @@ img {
 @media (max-width: 759px) {
     .interview {
         --card-w: min(340px, calc(100vw - 96px));
-        padding: 48px 0 0;
     }
 
     .interview + .interview {
@@ -739,7 +742,6 @@ img {
 
     #merits {
         --card-w: min(340px, calc(100vw - 96px));
-        padding-bottom: 56px;
     }
 
     .interview__title {
@@ -1901,7 +1903,7 @@ img {
     position: relative;
     width: min(1140px, 100%);
     margin: 0 auto;
-    padding: clamp(80px, 8vw, 120px) 0 140px;
+    padding: var(--section-padding) 0 var(--section-gap);
     color: var(--class-ink);
 }
 
@@ -2479,10 +2481,6 @@ html.class-video-open {
 }
 
 @media (max-width: 800px) {
-    .class-section {
-        padding-bottom: 80px;
-    }
-
     .class-section-heading > span {
         display: none;
     }
@@ -2544,7 +2542,8 @@ html.class-video-open {
 .materials-section {
     --materials-blue: #1687ff;
     width: min(1260px, 100%);
-    margin: 0 auto 120px;
+    margin: 0 auto;
+    padding-bottom: var(--section-gap);
     color: #20252b;
 }
 
@@ -2771,7 +2770,712 @@ html.class-video-open {
     }
 }
 
-/* ===== 10. 동화·동요의 모션 감소 설정 ===== */
+/* ===== 10. 동기부여 이벤트 ===== */
+.events-section {
+    --events-bg: #101b32;
+    --events-blue: #8bbcff;
+    --events-line: #34445d;
+    --events-muted: #aabdd7;
+    --events-art-fill: #223c60;
+    --events-art-line: #5077a8;
+    position: relative;
+    isolation: isolate;
+    width: min(1260px, 100%);
+    margin: 0 auto var(--section-gap);
+    padding-block: var(--section-padding);
+    background: var(--events-bg);
+    color: #f4f7ff;
+}
+
+/* 본문 정렬을 유지하면서 배경만 화면 양끝까지 채웁니다. */
+.events-section::before,
+.events-navigation::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset-block: 0;
+    left: 50%;
+    width: 100vw;
+    transform: translateX(-50%);
+    background: var(--events-bg);
+    pointer-events: none;
+}
+
+.events-header {
+    margin-bottom: 10px;
+    padding-top: 32px;
+    border-top: 1px solid var(--events-line);
+}
+
+.events-eyebrow {
+    margin-bottom: 12px;
+    color: var(--events-muted);
+    font-size: 14px;
+    letter-spacing: .14em;
+}
+
+.events-header h2 {
+    font-size: clamp(28px, 2.7vw, 38px);
+    font-weight: 750;
+    letter-spacing: -.05em;
+    line-height: 1.25;
+}
+
+/* 메뉴만 고정하고 이벤트 본문은 일반 스크롤로 읽습니다. */
+.events-navigation {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    isolation: isolate;
+    margin-bottom: clamp(44px, 5vw, 72px);
+    padding-top: 18px;
+    background: var(--events-bg);
+}
+
+.events-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 32px;
+}
+
+.events-nav a {
+    padding: 0 0 12px;
+    border-bottom: 2px solid transparent;
+    color: var(--events-muted);
+    font-size: 16px;
+    line-height: 1.5;
+    text-decoration: none;
+    transition: color .2s ease, border-color .2s ease;
+}
+
+.events-nav a:hover,
+.events-nav a[aria-current="true"] {
+    border-bottom-color: var(--events-blue);
+    color: var(--events-blue);
+}
+
+.events-card {
+    scroll-margin-top: calc(var(--events-nav-height, 80px) + 24px);
+}
+
+.events-card + .events-card {
+    margin-top: clamp(96px, 11vw, 160px);
+}
+
+.events-card h3 {
+    margin-bottom: clamp(24px, 3vw, 40px);
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: clamp(44px, 6vw, 88px);
+    font-weight: 700;
+    line-height: 1.08;
+    letter-spacing: -.04em;
+    overflow-wrap: anywhere;
+}
+
+.events-copy p,
+.events-parent-note {
+    padding: clamp(18px, 2vw, 28px) 4px;
+    color: #c4d0e0;
+    font-size: clamp(18px, 1.8vw, 28px);
+    font-weight: 500;
+    letter-spacing: -.035em;
+    line-height: 1.65;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+}
+
+.events-copy p {
+    border-bottom: 1px solid var(--events-line);
+}
+
+.events-copy strong,
+.events-parent-note strong {
+    color: #f4f7ff;
+    font-weight: 650;
+}
+
+.events-footer-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 8px;
+}
+
+/* 이벤트별 SVG 띠: 좁은 화면에서는 중심 그림을 유지하고 양쪽 장식을 자릅니다. */
+.events-artwork {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    min-width: 0;
+    min-height: 92px;
+    margin-top: 24px;
+    padding: 12px 24px;
+    border: 1px solid var(--events-line);
+    border-radius: 14px;
+    background: #16253e;
+    color: var(--events-blue);
+}
+
+.events-artwork-icon {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    background: var(--events-blue);
+    color: var(--events-bg);
+}
+
+.events-artwork-icon svg {
+    width: 36px;
+    height: 36px;
+}
+
+.events-artwork-strip {
+    display: block;
+    flex: 1;
+    min-width: 0;
+    width: 0;
+    max-width: 800px;
+    height: 90px;
+    margin-inline: auto;
+    overflow: hidden;
+}
+
+.events-wave {
+    max-width: none;
+    height: 62px;
+    fill: var(--events-blue);
+}
+
+.events-store {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 280px;
+    padding: 20px 28px;
+    border-radius: 14px;
+    background: var(--events-blue);
+    color: var(--events-bg);
+    font-size: clamp(18px, 1.5vw, 24px);
+    font-weight: 650;
+    letter-spacing: -.035em;
+    line-height: 1.4;
+    text-align: center;
+    text-decoration: none;
+    transition: background-color .2s ease;
+}
+
+.events-store:hover {
+    background: #b1d2ff;
+}
+
+.events-section :focus-visible {
+    outline: 2px solid var(--events-blue);
+    outline-offset: 5px;
+}
+
+@media (max-width: 700px) {
+    .events-nav {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px 16px;
+    }
+
+    .events-nav a {
+        font-size: 14px;
+    }
+
+    .events-card h3 {
+        font-size: clamp(38px, 10vw, 54px);
+    }
+
+    .events-footer-actions {
+        display: block;
+    }
+
+    .events-artwork {
+        gap: 14px;
+        min-height: 72px;
+        margin-top: 18px;
+        padding: 10px 14px;
+    }
+
+    .events-artwork-icon {
+        width: 44px;
+        height: 44px;
+    }
+
+    .events-artwork-icon svg {
+        width: 30px;
+        height: 30px;
+    }
+
+    .events-artwork-strip {
+        height: 48px;
+    }
+
+    .events-store {
+        min-width: 0;
+        min-height: 64px;
+        padding: 16px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .events-section * {
+        transition: none;
+    }
+}
+
+/* ===== 11. 회비 안내: 기간 선택과 금액 요약 ===== */
+.membership-section {
+    --membership-blue: #2f7ef6;
+    --membership-ink: #19263c;
+    --membership-muted: #65758e;
+    width: min(1260px, 100%);
+    margin: 0 auto;
+    padding-bottom: var(--section-gap);
+    color: var(--membership-ink);
+}
+
+.membership-header {
+    padding: 32px 0 48px;
+    border-top: 1px solid #dce4ef;
+}
+
+.membership-eyebrow {
+    margin-bottom: 12px;
+    color: var(--membership-muted);
+    font-size: 14px;
+    letter-spacing: .14em;
+}
+
+.membership-header h2 {
+    font-size: clamp(32px, 3.2vw, 46px);
+    font-weight: 750;
+    line-height: 1.2;
+    letter-spacing: -.05em;
+}
+
+.membership-lead {
+    margin-top: 20px;
+    color: var(--membership-muted);
+    font-size: clamp(18px, 1.6vw, 22px);
+    line-height: 1.6;
+    letter-spacing: -.035em;
+}
+
+.membership-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: clamp(24px, 4vw, 56px);
+}
+
+.membership-options {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.membership-options legend {
+    margin-bottom: 18px;
+    padding: 0;
+    font-size: 16px;
+    font-weight: 650;
+}
+
+.membership-options-list {
+    display: grid;
+    gap: 12px;
+}
+
+.membership-option {
+    position: relative;
+    display: block;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.membership-option input,
+.membership-announcement {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.membership-option-body {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    min-height: 112px;
+    padding: 20px 24px;
+    border: 1px solid #dce4ef;
+    border-radius: 16px;
+    background: #fff;
+    transition: border-color .22s ease, background-color .22s ease, box-shadow .22s ease;
+}
+
+.membership-option:hover .membership-option-body {
+    border-color: #94baf5;
+    background: #f7faff;
+}
+
+.membership-option input:checked + .membership-option-body {
+    border-color: var(--membership-blue);
+    background: #edf5ff;
+    box-shadow: inset 0 0 0 1px var(--membership-blue);
+}
+
+.membership-option input:focus-visible + .membership-option-body,
+.membership-try:focus-visible {
+    outline: 3px solid #76a9f8;
+    outline-offset: 4px;
+}
+
+.membership-radio {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 22px;
+    height: 22px;
+    border: 1.5px solid #a8b7ca;
+    border-radius: 50%;
+    transition: border-color .22s ease;
+}
+
+.membership-radio::after {
+    content: "";
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--membership-blue);
+    transform: scale(0);
+    transition: transform .22s ease;
+}
+
+.membership-option input:checked + .membership-option-body .membership-radio {
+    border-color: var(--membership-blue);
+}
+
+.membership-option input:checked + .membership-option-body .membership-radio::after {
+    transform: scale(1);
+}
+
+.membership-term {
+    display: grid;
+    gap: 6px;
+    white-space: nowrap;
+}
+
+.membership-term strong {
+    font-size: 24px;
+    font-weight: 750;
+    letter-spacing: -.04em;
+}
+
+.membership-term small {
+    color: var(--membership-muted);
+    font-size: 14px;
+}
+
+.membership-option-price {
+    display: grid;
+    justify-items: end;
+    gap: 4px;
+    margin-left: auto;
+    white-space: nowrap;
+}
+
+.membership-discount,
+.membership-base-rate {
+    color: #2264c5;
+    font-size: 14px;
+    font-weight: 650;
+}
+
+.membership-base-rate {
+    color: var(--membership-muted);
+    font-weight: 500;
+}
+
+.membership-option-price > strong {
+    font-size: clamp(22px, 2vw, 28px);
+    font-weight: 750;
+    line-height: 1.1;
+    letter-spacing: -.045em;
+    font-variant-numeric: tabular-nums;
+}
+
+.membership-option-price strong span {
+    margin-left: 3px;
+    font-size: 16px;
+    font-weight: 500;
+}
+
+.membership-option-price s {
+    color: var(--membership-muted);
+    font-size: 14px;
+}
+
+.membership-summary {
+    position: relative;
+    padding: clamp(28px, 3.5vw, 48px);
+    border-radius: 24px;
+    background: #2367d1;
+    color: #fff;
+}
+
+.membership-summary-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    height: 74px;
+}
+
+.membership-summary-top p {
+    font-size: 16px;
+    font-weight: 500;
+}
+
+.membership-book {
+    flex: none;
+    width: 104px;
+    height: 88px;
+    margin-top: -12px;
+    color: #b9d5ff;
+}
+
+.membership-selected-term {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 12px;
+}
+
+.membership-selected-term h3 {
+    font-size: 30px;
+    line-height: 1.3;
+    letter-spacing: -.045em;
+}
+
+.membership-selected-term > span {
+    color: #e0edff;
+    font-size: 16px;
+}
+
+.membership-total-label {
+    margin-top: 28px;
+    color: #e0edff;
+    font-size: 14px;
+}
+
+.membership-total {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin-top: 4px;
+    white-space: nowrap;
+}
+
+.membership-total strong {
+    font-size: clamp(40px, 5.2vw, 72px);
+    font-weight: 750;
+    line-height: 1.2;
+    letter-spacing: -.055em;
+    font-variant-numeric: tabular-nums;
+}
+
+.membership-total > span {
+    font-size: 22px;
+}
+
+.membership-original {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 30px;
+    margin-top: 12px;
+    font-size: 16px;
+}
+
+.membership-original s {
+    color: #d4e5ff;
+}
+
+.membership-original span {
+    padding: 5px 9px;
+    border-radius: 6px;
+    background: #fff;
+    color: #1e5ebf;
+    font-size: 14px;
+    font-weight: 750;
+}
+
+.membership-breakdown {
+    display: grid;
+    gap: 18px;
+    margin-top: 32px;
+    padding-top: 26px;
+    border-top: 1px solid #ffffff40;
+    font-size: 16px;
+    line-height: 1.5;
+}
+
+.membership-breakdown > div {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+}
+
+.membership-breakdown dt {
+    color: #e0edff;
+}
+
+.membership-breakdown dd {
+    margin-left: auto;
+    white-space: nowrap;
+}
+
+.membership-breakdown strong {
+    margin-right: 4px;
+    font-size: 20px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.membership-try {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 62px;
+    margin-top: 36px;
+    padding: 16px 20px;
+    border-radius: 12px;
+    background: #fff;
+    color: #1e5ebf;
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.5;
+    text-align: center;
+    text-decoration: none;
+    transition: background-color .2s ease;
+}
+
+.membership-try:hover {
+    background: #e8f1ff;
+}
+
+.membership-billing-note {
+    margin-top: 16px;
+    color: #e0edff;
+    font-size: 14px;
+    line-height: 1.6;
+    word-break: keep-all;
+}
+
+.membership-note {
+    margin-top: 28px;
+    color: var(--membership-muted);
+    font-size: 14px;
+    line-height: 1.7;
+    word-break: keep-all;
+}
+
+@media (max-width: 900px) {
+    .membership-layout {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 32px;
+    }
+
+    .membership-summary {
+        padding: 32px;
+    }
+
+    .membership-total strong {
+        font-size: clamp(40px, 8vw, 64px);
+    }
+}
+
+@media (max-width: 600px) {
+    .membership-header {
+        padding-bottom: 32px;
+    }
+
+    .membership-eyebrow {
+        font-size: 12px;
+        letter-spacing: .1em;
+    }
+
+    .membership-option-body {
+        gap: 12px;
+        min-height: 104px;
+        padding: 16px 14px;
+    }
+
+    .membership-term strong {
+        font-size: 22px;
+    }
+
+    .membership-radio {
+        width: 18px;
+        height: 18px;
+    }
+
+    .membership-radio::after {
+        width: 8px;
+        height: 8px;
+    }
+
+    .membership-option-price > strong {
+        font-size: 22px;
+    }
+
+    .membership-summary {
+        padding: 28px 20px;
+        border-radius: 20px;
+    }
+
+    .membership-book {
+        width: 88px;
+        height: 74px;
+    }
+
+    .membership-total strong {
+        font-size: clamp(36px, 10vw, 52px);
+    }
+
+    .membership-total > span {
+        font-size: 18px;
+    }
+
+    .membership-selected-term {
+        gap: 6px 10px;
+    }
+
+    .membership-try {
+        padding-inline: 12px;
+        font-size: 16px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .membership-section * {
+        transition: none;
+    }
+}
+
+/* ===== 12. 동화·동요의 모션 감소 설정 ===== */
 @media (prefers-reduced-motion: reduce) {
     .stories-scroll {
         height: auto;
