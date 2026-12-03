@@ -26,6 +26,46 @@ function rangeProgress(start, distance) {
     return clamp((window.scrollY - start) / distance, 0, 1);
 }
 
+// 일반 스크롤 등장 효과. 섹션별 거리·속도·시작점은 호출부에서 지정한다.
+// 폼이나 링크에는 opacity를 사용해 화면 밖에서도 키보드 접근을 유지한다.
+function revealOnScroll(targets, {
+    trigger = targets,
+    distance = 24,
+    duration = 0.55,
+    start = "top 92%",
+    stagger,
+    autoAlpha = false
+} = {}) {
+    if (reduceMotion) return;
+    const opacity = autoAlpha ? "autoAlpha" : "opacity";
+    return gsap.fromTo(targets, { [opacity]: 0, y: distance }, {
+        [opacity]: 1,
+        y: 0,
+        duration,
+        ...(stagger === undefined ? {} : { stagger }),
+        ease: "power2.out",
+        scrollTrigger: {
+            trigger,
+            start,
+            toggleActions: "play none none reverse"
+        }
+    });
+}
+
+// 섹션 메뉴의 기본 클릭만 부드럽게 이동한다. 새 탭·수정 키 동작은 유지한다.
+function bindSectionLinks(links, findTarget) {
+    links.forEach((link, index) => {
+        link.addEventListener("click", event => {
+            if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            const target = findTarget(link, index);
+            if (!target) return;
+            event.preventDefault();
+            target.scrollIntoView({ behavior: reduceMotion ? "instant" : "smooth", block: "start" });
+            if (window.location.hash !== link.hash) history.pushState(null, "", link.hash);
+        });
+    });
+}
+
 // 02. 첫 화면: 이미지 축소 → PC 프레임 → 소개 영상
 // ---------------------------------------------------------------------------
 const FRAME_ASPECT = 1185 / 913;
@@ -2135,19 +2175,7 @@ function initLearningMaterials() {
             onEnterBack: () => activate(index)
         });
 
-        if (!reduceMotion) {
-            gsap.fromTo(item, { autoAlpha: 0, y: 18 }, {
-                autoAlpha: 1,
-                y: 0,
-                duration: 0.45,
-                ease: "power2.out",
-                scrollTrigger: {
-                    trigger: item,
-                    start: "top 92%",
-                    toggleActions: "play none none reverse"
-                }
-            });
-        }
+        revealOnScroll(item, { distance: 18, duration: 0.45, autoAlpha: true });
     });
 }
 
@@ -2184,18 +2212,8 @@ function initMotivationEvents() {
         updateCurrent();
     };
     refreshNavigation();
-    // 부드러운 이동은 이벤트 메뉴에만 적용한다.
     // 메뉴 높이는 scroll-margin-top으로 반영. 모션 감소 설정에서는 즉시 이동한다.
-    links.forEach(link => {
-        link.addEventListener("click", event => {
-            if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-            const target = cards.find(card => `#${card.id}` === link.hash);
-            if (!target) return;
-            event.preventDefault();
-            target.scrollIntoView({ behavior: reduceMotion ? "instant" : "smooth", block: "start" });
-            if (window.location.hash !== link.hash) history.pushState(null, "", link.hash);
-        });
-    });
+    bindSectionLinks(links, link => cards.find(card => `#${card.id}` === link.hash));
     ScrollTrigger.create({
         trigger: section,
         start: "top bottom",
@@ -2205,22 +2223,13 @@ function initMotivationEvents() {
     });
 
     cards.forEach(card => {
-        if (reduceMotion) return;
-
-        gsap.fromTo(card.querySelectorAll("h3, .events-copy p, .events-artwork"), {
-            autoAlpha: 0,
-            y: 20
-        }, {
-            autoAlpha: 1,
-            y: 0,
+        revealOnScroll(card.querySelectorAll("h3, .events-copy p, .events-artwork"), {
+            trigger: card,
+            distance: 20,
             duration: 0.5,
             stagger: 0.08,
-            ease: "power2.out",
-            scrollTrigger: {
-                trigger: card,
-                start: "top 90%",
-                toggleActions: "play none none reverse"
-            }
+            start: "top 90%",
+            autoAlpha: true
         });
     });
 }
@@ -2294,17 +2303,7 @@ function initMembership() {
     // 각 블록이 화면에 들어올 때 표시한다.
     // visibility를 유지해야 화면 밖의 라디오와 링크에도 키보드로 접근할 수 있다.
     section.querySelectorAll(".membership-header, .membership-option, .membership-summary, .membership-note").forEach(block => {
-        gsap.fromTo(block, { opacity: 0, y: 24 }, {
-            opacity: 1,
-            y: 0,
-            duration: 0.55,
-            ease: "power2.out",
-            scrollTrigger: {
-                trigger: block,
-                start: "top 92%",
-                toggleActions: "play none none reverse"
-            }
-        });
+        revealOnScroll(block);
     });
 }
 
@@ -2317,16 +2316,9 @@ function initFamily() {
     // 블록별로 진입할 때 표시한다. 화면 고정 없이 다음 내용으로 이어진다.
     section.querySelectorAll(".family-header, .family-copy, .family-figure, .family-detail").forEach(block => {
         const illustration = block.classList.contains("family-figure");
-        gsap.fromTo(block, { opacity: 0, y: illustration ? 32 : 24 }, {
-            opacity: 1,
-            y: 0,
-            duration: illustration ? 0.75 : 0.55,
-            ease: "power2.out",
-            scrollTrigger: {
-                trigger: block,
-                start: "top 92%",
-                toggleActions: "play none none reverse"
-            }
+        revealOnScroll(block, {
+            distance: illustration ? 32 : 24,
+            duration: illustration ? 0.75 : 0.55
         });
     });
 }
@@ -2434,14 +2426,7 @@ function initAwards() {
         onRefresh: refresh
     });
 
-    links.forEach((link, index) => {
-        link.addEventListener("click", event => {
-            if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-            event.preventDefault();
-            chapters[index].scrollIntoView({ behavior: reduceMotion ? "instant" : "smooth", block: "start" });
-            if (window.location.hash !== link.hash) history.pushState(null, "", link.hash);
-        });
-    });
+    bindSectionLinks(links, (link, index) => chapters[index]);
 
     const dialog = section.querySelector("#awardsDialog");
     const dialogImage = section.querySelector("#awardsDialogImage");
@@ -2488,18 +2473,13 @@ function initAwards() {
         });
     });
     section.querySelectorAll(".awards-chapter-header, .awards-caption, .awards-entry--text").forEach(block => {
-        gsap.fromTo(block, { opacity: 0, y: 20 }, {
-            opacity: 1,
-            y: 0,
-            duration: 0.6,
-            ease: "power2.out",
-            scrollTrigger: { trigger: block, start: "top 94%", toggleActions: "play none none reverse" }
-        });
+        revealOnScroll(block, { distance: 20, duration: 0.6, start: "top 94%" });
     });
 }
 
 // 14. 실행 순서
 // ---------------------------------------------------------------------------
+// 설립자 소개(section14)는 정적 콘텐츠이므로 별도 초기화가 필요 없다.
 // 동요 겹침 설정 → 고정 구간 생성 → 선 좌표 측정 순서를 유지할 것.
 initHero();
 initPrinciplesIntro();
