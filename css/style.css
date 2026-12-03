@@ -16,7 +16,7 @@ table, caption, th, td {
 
 :root {
     --page-pad: 10vw;
-    /* 콘텐츠 섹션 사이 간격과 배경 안쪽 여백을 공통으로 조절합니다. */
+    /* 섹션 사이 간격 / 배경 안쪽 여백 */
     --section-gap: clamp(160px, 22vh, 280px);
     --section-padding: clamp(96px, 10vw, 144px);
 }
@@ -363,17 +363,9 @@ img {
 .interview {
     --card-w: 340px;
     position: relative;
-    /* width: 100vw;
-    margin-left: calc(50% - 50vw); */
     margin-top: var(--section-gap);
     padding: var(--section-padding) 0 0;
     background: #fff;
-}
-
-.interview + .interview {
-    margin-top: 80px;
-    padding-top: 0;
-    padding-bottom: 0;
 }
 
 #merits {
@@ -687,8 +679,13 @@ img {
     cursor: pointer;
 }
 
-.interview__nav--prev { left: 22px; }
-.interview__nav--next { right: 22px; }
+.interview__nav--prev {
+    left: 22px;
+}
+
+.interview__nav--next {
+    right: 22px;
+}
 
 .interview__nav::before {
     content: "";
@@ -734,12 +731,6 @@ img {
         --card-w: min(340px, calc(100vw - 96px));
     }
 
-    .interview + .interview {
-        margin-top: 80px;
-        padding-top: 0;
-        padding-bottom: 0;
-    }
-
     #merits {
         --card-w: min(340px, calc(100vw - 96px));
     }
@@ -764,8 +755,14 @@ img {
         font-size: 16px;
     }
 
-    .interview__nav--prev { left: 8px; }
-    .interview__nav--next { right: 8px; }
+    .interview__nav--prev {
+        left: 8px;
+    }
+
+    .interview__nav--next {
+        right: 8px;
+    }
+
 }
 
 /* ===== 05. 동화 갤러리와 학습 구성 ===== */
@@ -881,7 +878,7 @@ img {
     color: #8d97a8;
 }
 
-/* 동화 차트와 동요 비율이 같은 막대 */
+/* 동화·동요 공통 비율 막대 */
 .stories-bar,
 .song-ratio {
     display: flex;
@@ -1892,7 +1889,10 @@ img {
 }
 
 @keyframes song-spin {
-    to { transform: rotate(360deg); }
+    to {
+        transform: rotate(360deg);
+    }
+
 }
 
 /* ===== 08. 리틀팍스 CLASS ===== */
@@ -2278,9 +2278,17 @@ img {
     word-break: keep-all;
 }
 
-.class-col-category { width: 18%; }
-.class-col-name { width: 24%; }
-.class-col-level { width: 16%; }
+.class-col-category {
+    width: 18%;
+}
+
+.class-col-name {
+    width: 24%;
+}
+
+.class-col-level {
+    width: 16%;
+}
 
 .class-table thead th {
     padding: 24px 18px 18px;
@@ -2787,7 +2795,7 @@ html.class-video-open {
     color: #f4f7ff;
 }
 
-/* 본문 정렬을 유지하면서 배경만 화면 양끝까지 채웁니다. */
+/* 본문 폭과 별개로 배경은 화면 끝까지 채운다. */
 .events-section::before,
 .events-navigation::before {
     content: "";
@@ -2821,7 +2829,7 @@ html.class-video-open {
     line-height: 1.25;
 }
 
-/* 메뉴만 고정하고 이벤트 본문은 일반 스크롤로 읽습니다. */
+/* 메뉴만 상단에 고정 */
 .events-navigation {
     position: sticky;
     top: 0;
@@ -2900,7 +2908,7 @@ html.class-video-open {
     margin-top: 8px;
 }
 
-/* 이벤트별 SVG 띠: 좁은 화면에서는 중심 그림을 유지하고 양쪽 장식을 자릅니다. */
+/* 좁은 화면에서는 SVG 중앙을 남기고 양쪽 장식을 자른다. */
 .events-artwork {
     display: flex;
     align-items: center;
@@ -3475,7 +3483,856 @@ html.class-video-open {
     }
 }
 
-/* ===== 12. 동화·동요의 모션 감소 설정 ===== */
+/* ===== 12. 가족 사용 ===== */
+.family-section {
+    --family-blue: #2f7ef6;
+    --family-ink: #19263c;
+    --family-muted: #596e8c;
+    --family-bg: #f0f6ff;
+    position: relative;
+    isolation: isolate;
+    width: min(1260px, 100%);
+    margin: 0 auto;
+    padding-block: calc(var(--section-padding) + clamp(32px, 4vw, 64px));
+    background: var(--family-bg);
+    color: var(--family-ink);
+}
+
+.family-section::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset-block: 0;
+    left: 50%;
+    width: 100vw;
+    transform: translateX(-50%);
+    background: var(--family-bg);
+    pointer-events: none;
+}
+
+.family-eyebrow {
+    margin-bottom: 12px;
+    color: var(--family-muted);
+    font-size: 14px;
+    line-height: 1.5;
+    letter-spacing: .14em;
+}
+
+.family-header h2 {
+    font-size: clamp(28px, 2.7vw, 38px);
+    font-weight: 750;
+    line-height: 1.25;
+    letter-spacing: -.05em;
+}
+
+.family-layout {
+    display: grid;
+    grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr);
+    align-items: center;
+    gap: clamp(24px, 4vw, 56px);
+    margin-top: 36px;
+}
+
+.family-copy h3 {
+    font-size: clamp(32px, 3.7vw, 52px);
+    font-weight: 750;
+    line-height: 1.35;
+    letter-spacing: -.065em;
+    word-break: keep-all;
+}
+
+.family-copy h3 span {
+    color: var(--family-blue);
+}
+
+.family-copy > p {
+    margin-top: 24px;
+    color: var(--family-muted);
+    font-size: clamp(17px, 1.5vw, 21px);
+    line-height: 1.8;
+    letter-spacing: -.035em;
+    word-break: keep-all;
+}
+
+.family-copy > p strong {
+    color: var(--family-ink);
+    font-weight: 650;
+}
+
+.family-users {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 28px;
+}
+
+.family-user {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 46px;
+    padding: 10px 14px;
+    border: 1px solid #ccdef6;
+    border-radius: 12px;
+    background: #ffffffb3;
+    font-size: 16px;
+    white-space: nowrap;
+}
+
+.family-user strong {
+    color: #2264c5;
+    font-weight: 700;
+}
+
+.family-user svg {
+    flex: none;
+    width: 24px;
+    height: 24px;
+    stroke: var(--family-blue);
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.family-plus {
+    color: #8096b3;
+    font-size: 20px;
+}
+
+.family-figure {
+    min-width: 0;
+}
+
+.family-figure img {
+    width: 100%;
+    height: auto;
+}
+
+.family-details {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(24px, 4vw, 56px);
+    margin-top: 56px;
+    padding-top: 36px;
+    border-top: 1px solid #ccdef6;
+}
+
+.family-detail {
+    display: flex;
+    align-items: flex-start;
+    gap: 20px;
+}
+
+.family-detail > svg {
+    flex: none;
+    width: 36px;
+    height: 36px;
+    stroke: var(--family-blue);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.family-detail h3 {
+    font-size: 21px;
+    font-weight: 700;
+    line-height: 1.5;
+    letter-spacing: -.04em;
+}
+
+.family-detail p {
+    margin-top: 8px;
+    color: var(--family-muted);
+    font-size: 16px;
+    line-height: 1.8;
+    letter-spacing: -.025em;
+    word-break: keep-all;
+}
+
+.family-notice {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    margin-top: 32px;
+    padding: 20px 24px;
+    border-radius: 14px;
+    background: #e2edfc;
+}
+
+.family-notice > svg {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    margin-top: 2px;
+    stroke: #39669e;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+}
+
+.family-notice p {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    font-size: 15px;
+    line-height: 1.7;
+    letter-spacing: -.025em;
+    word-break: keep-all;
+}
+
+.family-notice strong {
+    font-weight: 650;
+}
+
+.family-notice span {
+    color: #4b6485;
+}
+
+@media (max-width: 900px) {
+    .family-layout {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 36px;
+    }
+
+    .family-figure {
+        width: min(560px, 100%);
+        margin-inline: auto;
+    }
+
+    .family-copy h3 {
+        font-size: clamp(32px, 5vw, 44px);
+    }
+}
+
+@media (max-width: 600px) {
+    .family-eyebrow {
+        font-size: 12px;
+        letter-spacing: .1em;
+    }
+
+    .family-layout {
+        margin-top: 28px;
+    }
+
+    .family-copy h3 {
+        font-size: clamp(29px, 7.8vw, 38px);
+    }
+
+    .family-copy > p {
+        margin-top: 20px;
+        font-size: 17px;
+    }
+
+    .family-users {
+        gap: 8px;
+        margin-top: 24px;
+    }
+
+    .family-user {
+        gap: 6px;
+        padding: 8px 10px;
+        font-size: 14px;
+    }
+
+    .family-user svg {
+        width: 20px;
+        height: 20px;
+    }
+
+    .family-plus {
+        font-size: 18px;
+    }
+
+    .family-details {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 28px;
+        margin-top: 36px;
+        padding-top: 28px;
+    }
+
+    .family-detail {
+        gap: 14px;
+    }
+
+    .family-detail > svg {
+        width: 30px;
+        height: 30px;
+    }
+
+    .family-detail h3 {
+        font-size: 19px;
+    }
+
+    .family-notice {
+        gap: 10px;
+        margin-top: 28px;
+        padding: 18px 16px;
+    }
+}
+
+@media (max-width: 380px) {
+    .family-user svg {
+        display: none;
+    }
+}
+
+/* ===== 13. 주요 수상: 연도별 아카이브 ===== */
+.awards-section {
+    --awards-bg: #0a101b;
+    --awards-ink: #f5f7fb;
+    --awards-muted: #9ba9be;
+    --awards-blue: #8bbcff;
+    --awards-line: #293445;
+    position: relative;
+    isolation: isolate;
+    width: min(1260px, 100%);
+    margin: 0 auto;
+    padding-block: var(--section-padding);
+    background: var(--awards-bg);
+    color: var(--awards-ink);
+}
+
+.awards-section::before,
+.awards-rail::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset-block: 0;
+    left: 50%;
+    width: 100vw;
+    transform: translateX(-50%);
+    background: var(--awards-bg);
+    pointer-events: none;
+}
+
+.awards-header {
+    margin-bottom: clamp(64px, 8vw, 112px);
+}
+
+.awards-cinematic {
+    display: none;
+}
+
+/* 도입부만 한 화면 동안 머문다. 아래 제목이 겹쳐 올라오면서 타임라인으로 이어진다. */
+.has-awards-cinematic .awards-cinematic {
+    display: block;
+    position: relative;
+    width: 100vw;
+    height: 220svh;
+    margin-top: calc(-1 * var(--section-padding));
+    margin-left: calc(50% - 50vw);
+    margin-bottom: -100svh;
+    pointer-events: none;
+}
+
+.awards-cinematic-stage {
+    position: sticky;
+    top: 0;
+    height: 100svh;
+    overflow: hidden;
+    background: var(--awards-bg);
+}
+
+.awards-cinematic-copy {
+    position: absolute;
+    z-index: 10;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    text-align: center;
+    will-change: transform, opacity;
+}
+
+.awards-cinematic-kicker {
+    font-size: clamp(14px, 1.5vw, 20px);
+    font-weight: 500;
+    line-height: 1.5;
+    letter-spacing: -.025em;
+}
+
+.awards-cinematic-word {
+    display: block;
+    width: min(96vw, 1440px);
+    height: auto;
+    overflow: hidden;
+}
+
+.awards-word-edge {
+    fill: none;
+    stroke: #dceaff;
+    stroke-width: 0.9;
+    opacity: 0.18;
+}
+
+.awards-cinematic-dates {
+    color: var(--awards-muted);
+    font-size: clamp(14px, 1.4vw, 18px);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.6;
+    letter-spacing: .16em;
+}
+
+.has-awards-cinematic .awards-header,
+.has-awards-cinematic .awards-layout {
+    position: relative;
+    z-index: 2;
+    isolation: isolate;
+    background: var(--awards-bg);
+}
+
+.has-awards-cinematic .awards-header {
+    padding-top: var(--section-padding);
+}
+
+.has-awards-cinematic .awards-header::before,
+.has-awards-cinematic .awards-layout::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset-block: 0;
+    left: 50%;
+    width: 100vw;
+    transform: translateX(-50%);
+    background: var(--awards-bg);
+}
+
+.awards-eyebrow {
+    margin-bottom: 24px;
+    color: var(--awards-muted);
+    font-size: 14px;
+    line-height: 1.5;
+    letter-spacing: .14em;
+}
+
+.awards-header h2 {
+    font-size: clamp(48px, 7.2vw, 104px);
+    font-weight: 750;
+    line-height: 1.15;
+    letter-spacing: -.065em;
+}
+
+.awards-title-line {
+    display: block;
+    overflow: hidden;
+    padding-bottom: .06em;
+}
+
+.awards-title-line > span {
+    display: block;
+}
+
+.awards-title-line:last-child {
+    color: var(--awards-blue);
+}
+
+.awards-intro {
+    margin-top: 28px;
+    color: var(--awards-muted);
+    font-size: clamp(18px, 1.7vw, 22px);
+    line-height: 1.7;
+    letter-spacing: -.035em;
+    word-break: keep-all;
+}
+
+.awards-layout {
+    display: grid;
+    grid-template-columns: minmax(160px, .28fr) minmax(0, 1fr);
+    align-items: start;
+    gap: clamp(32px, 5vw, 72px);
+}
+
+.awards-rail {
+    position: sticky;
+    top: 48px;
+    z-index: 3;
+    min-width: 0;
+}
+
+.awards-rail::before {
+    display: none;
+}
+
+.awards-current > p {
+    color: var(--awards-muted);
+    font-size: 12px;
+    line-height: 1.5;
+    letter-spacing: .12em;
+}
+
+.awards-year-window {
+    margin-top: 12px;
+    overflow: hidden;
+}
+
+.awards-current-year {
+    display: block;
+    color: var(--awards-blue);
+    font-size: clamp(76px, 7.8vw, 112px);
+    font-weight: 700;
+    line-height: 1.08;
+    letter-spacing: -.065em;
+    font-variant-numeric: tabular-nums;
+}
+
+.awards-nav {
+    display: grid;
+    gap: 8px;
+    margin-top: 32px;
+}
+
+.awards-nav a {
+    display: block;
+    padding: 12px 0 12px 18px;
+    border-left: 2px solid var(--awards-line);
+    color: var(--awards-muted);
+    font-size: 16px;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.5;
+    text-decoration: none;
+    transition: color .25s ease, border-color .25s ease;
+}
+
+.awards-nav a:hover,
+.awards-nav a[aria-current="true"] {
+    border-color: var(--awards-blue);
+    color: var(--awards-ink);
+}
+
+.awards-nav-short {
+    display: none;
+}
+
+.awards-rail-note {
+    margin-top: 32px;
+    color: var(--awards-muted);
+    font-size: 14px;
+    line-height: 1.6;
+    letter-spacing: -.025em;
+}
+
+.awards-chapters {
+    min-width: 0;
+}
+
+.awards-chapter {
+    scroll-margin-top: 72px;
+}
+
+.awards-chapter + .awards-chapter {
+    margin-top: clamp(96px, 10vw, 152px);
+    padding-top: 40px;
+    border-top: 1px solid var(--awards-line);
+}
+
+.awards-chapter-header {
+    margin-bottom: 32px;
+}
+
+.awards-chapter-header > p {
+    margin-bottom: 12px;
+    color: var(--awards-blue);
+    font-size: 16px;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.5;
+}
+
+.awards-chapter-header h3 {
+    font-size: clamp(26px, 2.8vw, 38px);
+    font-weight: 650;
+    line-height: 1.35;
+    letter-spacing: -.05em;
+    word-break: keep-all;
+}
+
+.awards-records {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 32px 24px;
+    list-style: none;
+}
+
+.awards-entry {
+    min-width: 0;
+}
+
+.awards-photo {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    aspect-ratio: 1.5;
+    padding: 20px;
+    overflow: hidden;
+    border: 0;
+    border-radius: 18px;
+    background: #fff;
+    color: #263a56;
+    cursor: zoom-in;
+}
+
+.awards-photo-media {
+    display: block;
+    width: 100%;
+    max-width: 360px;
+}
+
+.awards-photo img {
+    width: 100%;
+    height: auto;
+    transition: transform .5s ease;
+}
+
+.awards-photo:hover img {
+    transform: scale(1.035);
+}
+
+.awards-photo-zoom {
+    position: absolute;
+    right: 12px;
+    bottom: 10px;
+    padding: 5px 8px;
+    border-radius: 6px;
+    background: #f0f4f9;
+    color: #4c607c;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.5;
+}
+
+.awards-caption {
+    padding-top: 18px;
+}
+
+.awards-entry-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    color: var(--awards-muted);
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.6;
+}
+
+.awards-entry-title {
+    margin-top: 8px;
+    font-size: 19px;
+    font-weight: 550;
+    line-height: 1.5;
+    letter-spacing: -.025em;
+    overflow-wrap: anywhere;
+    word-break: keep-all;
+}
+
+.awards-entry--text {
+    display: grid;
+    grid-template-columns: 104px minmax(0, 1fr);
+    grid-column: 1 / -1;
+    align-items: baseline;
+    gap: 20px;
+    padding-block: 22px;
+    border-top: 1px solid var(--awards-line);
+}
+
+.awards-entry--text .awards-entry-meta {
+    flex-direction: column;
+    gap: 2px;
+}
+
+.awards-entry--text .awards-entry-title {
+    margin-top: 0;
+}
+
+.awards-section :focus-visible {
+    outline: 2px solid var(--awards-blue);
+    outline-offset: 5px;
+}
+
+html.awards-image-open {
+    overflow-y: hidden;
+    scrollbar-gutter: stable;
+}
+
+.awards-dialog {
+    width: min(660px, calc(100% - 32px));
+    max-height: calc(100dvh - 32px);
+    margin: auto;
+    padding: 24px;
+    overflow: auto;
+    border: 0;
+    border-radius: 20px;
+    background: #fff;
+    color: #19263c;
+}
+
+.awards-dialog::backdrop {
+    background: #040912c9;
+    backdrop-filter: blur(10px);
+}
+
+.awards-dialog-bar {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 20px;
+    margin-bottom: 24px;
+}
+
+.awards-dialog-bar h2 {
+    font-size: 18px;
+    font-weight: 650;
+    line-height: 1.5;
+    letter-spacing: -.025em;
+    overflow-wrap: anywhere;
+}
+
+.awards-dialog-close {
+    flex: none;
+    min-height: 40px;
+    padding: 8px 14px;
+    border: 0;
+    border-radius: 8px;
+    background: #eef3f9;
+    color: #263a56;
+    font: inherit;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.awards-dialog-image {
+    width: min(558px, 100%);
+    height: auto;
+    max-height: calc(100dvh - 180px);
+    margin-inline: auto;
+    object-fit: contain;
+}
+
+@media (max-width: 900px) {
+    .awards-layout {
+        display: block;
+    }
+
+    .awards-rail {
+        top: 0;
+        isolation: isolate;
+        margin-bottom: 40px;
+        padding-block: 12px;
+        border-bottom: 1px solid var(--awards-line);
+        background: var(--awards-bg);
+    }
+
+    .awards-rail::before {
+        display: block;
+    }
+
+    .awards-current,
+    .awards-rail-note,
+    .awards-nav-range {
+        display: none;
+    }
+
+    .awards-nav {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 8px;
+        margin-top: 0;
+    }
+
+    .awards-nav a {
+        padding: 12px 0;
+        border: 0;
+        border-radius: 8px;
+        font-size: 14px;
+        text-align: center;
+        transition: color .25s ease, background-color .25s ease;
+    }
+
+    .awards-nav a:hover,
+    .awards-nav a[aria-current="true"] {
+        background: #1c2c45;
+        color: var(--awards-blue);
+    }
+
+    .awards-nav-short {
+        display: inline;
+    }
+
+    .awards-chapter {
+        scroll-margin-top: calc(var(--awards-nav-height, 70px) + 24px);
+    }
+}
+
+@media (max-width: 600px) {
+    .awards-eyebrow {
+        font-size: 12px;
+        letter-spacing: .1em;
+    }
+
+    .awards-header h2 {
+        font-size: clamp(46px, 12vw, 68px);
+    }
+
+    .awards-intro {
+        font-size: 17px;
+    }
+
+    .awards-records {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 32px;
+    }
+
+    .awards-chapter-header h3 {
+        font-size: 28px;
+    }
+
+    .awards-chapter + .awards-chapter {
+        padding-top: 32px;
+    }
+
+    .awards-photo {
+        aspect-ratio: 1.6;
+        padding: 16px;
+        border-radius: 14px;
+    }
+
+    .awards-entry--text {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 10px;
+    }
+
+    .awards-entry--text .awards-entry-meta {
+        flex-direction: row;
+        gap: 12px;
+    }
+
+    .awards-dialog {
+        padding: 18px;
+        border-radius: 16px;
+    }
+
+    .awards-dialog-bar {
+        gap: 12px;
+    }
+
+    .awards-dialog-bar h2 {
+        font-size: 16px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .awards-section * {
+        transition: none;
+    }
+
+    .awards-photo:hover img {
+        transform: none;
+    }
+}
+
+/* ===== 14. 동화·동요의 모션 감소 설정 ===== */
 @media (prefers-reduced-motion: reduce) {
     .stories-scroll {
         height: auto;

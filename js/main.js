@@ -1,9 +1,8 @@
 gsap.registerPlugin(ScrollTrigger);
 
-// ============================================================================
 // 01. 공통 설정과 계산 함수
-// ============================================================================
-// GSAP → ScrollTrigger → main.js 순서로, HTML 맨 아래에서 로드합니다.
+// ---------------------------------------------------------------------------
+// 로드 순서: GSAP → ScrollTrigger → main.js
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function clamp(value, min, max) {
@@ -27,9 +26,8 @@ function rangeProgress(start, distance) {
     return clamp((window.scrollY - start) / distance, 0, 1);
 }
 
-// ============================================================================
 // 02. 첫 화면: 이미지 축소 → PC 프레임 → 소개 영상
-// ============================================================================
+// ---------------------------------------------------------------------------
 const FRAME_ASPECT = 1185 / 913;
 const HOLE = {
     left: 0.0489451476793249,
@@ -73,7 +71,7 @@ function holeRect(frameRect) {
     };
 }
 
-// PC 프레임의 원본 비율과 화면 구멍(HOLE)을 기준으로 모든 크기·좌표를 계산합니다.
+// 프레임과 영상 영역은 원본 이미지의 비율(HOLE)을 기준으로 계산한다.
 function metrics() {
     const vw = document.documentElement.clientWidth;
     const vh = window.innerHeight;
@@ -112,7 +110,7 @@ function measure() {
     copySpacer.style.height = narrow ? "0px" : `${introPx}px`;
 }
 
-// 매 프레임 play()를 호출하지 않고, 영상 구간 진입/이탈 시에만 재생 상태를 바꿉니다.
+// 구간에 들어오거나 나갈 때만 영상 재생 상태를 바꾼다.
 function syncVideo(slide) {
     if (!screenVideo) return;
     const shouldPlay = slide >= 1.02;
@@ -203,10 +201,9 @@ function initHero() {
     }
 }
 
-// ============================================================================
 // 03. 교육 철학과 회원 인터뷰
-// ============================================================================
-// 이미지 축소가 진행된 뒤 제목과 설명을 공개합니다. 구간 길이는 end에서 조절합니다.
+// ---------------------------------------------------------------------------
+// 이미지 축소 후 제목과 설명을 표시한다. 스크롤 구간은 end에서 조절.
 function initPrinciplesIntro() {
     const section = document.querySelector("#principles");
     const sticky = document.querySelector(".principles__sticky");
@@ -263,7 +260,7 @@ function initPrinciplesIntro() {
     }
 }
 
-// 넓은 화면에서는 카드를 나란히, 좁은 화면에서는 양방향 순환으로 배치합니다.
+// 화면 폭에 맞춰 카드 간격과 순환 배치를 계산한다.
 function initInterviews() {
     document.querySelectorAll(".interview").forEach((root) => {
         const cards = [...root.querySelectorAll(".interview__card")];
@@ -340,10 +337,9 @@ function initPrinciplesToggles() {
     });
 }
 
-// ============================================================================
 // 04. 화면 크기 변경 시 스크롤 위치 복원
-// ============================================================================
-// 여러 고정 구간의 좌표를 새 화면 크기에 맞춰 다시 계산하기 위해 재로드 후 위치를 복원합니다.
+// ---------------------------------------------------------------------------
+// 리사이즈 후 고정 구간을 다시 계산하고 이전 스크롤 위치를 복원한다.
 function initResizeRestoration() {
     const resizeScrollKey = "onescroll-resize-y";
     const savedResizeY = sessionStorage.getItem(resizeScrollKey);
@@ -368,15 +364,14 @@ function initResizeRestoration() {
     });
 }
 
-// ============================================================================
 // 05. 동화: 썸네일 → 구성 비율 → 단계표 → 주제 탐색
-// ============================================================================
+// ---------------------------------------------------------------------------
 const stories = document.querySelector(".stories");
 const storiesStage = document.querySelector(".stories-stage");
 const storiesScroll = document.querySelector("#storiesScroll");
 const STORIES_IRIS_END = 0.62;
 
-// 갤러리의 등장 여부만 상태로 관리하고, 차트·단계표·주제의 위치는 스크롤 진행률로 계산합니다.
+// 갤러리는 등장 상태를 저장하고, 차트·단계표·주제는 스크롤 위치로 계산한다.
 function initStories() {
     if (!stories || !storiesScroll) return;
 
@@ -447,7 +442,7 @@ function initStories() {
         });
     }
 
-    // 등장/퇴장 트윈이 끝난 후 최신 목표 상태를 반영해 빠른 역방향 스크롤에서도 중복 실행을 막습니다.
+    // 트윈이 끝나면 최신 목표 상태를 확인한다. 빠른 역방향 스크롤의 중복 실행 방지.
     function storiesFollow() {
         if (switching || storiesGalleryArmed === storiesGalleryVisible) return;
         if (storiesGalleryArmed) showStoriesGallery();
@@ -614,7 +609,7 @@ function initStories() {
         ];
     }
 
-    // 세 구간의 시작·끝은 storiesChartT / storiesLevelsT / storiesTopicsT에서 조절합니다.
+    // 구간별 시작·끝: storiesChartT / storiesLevelsT / storiesTopicsT
     function paintStoriesPanels(chartT, levelsT, topicsT = 0, thumbs = true) {
         const shift = stories.clientHeight || window.innerHeight;
         const travel = chartT + levelsT + topicsT;
@@ -654,7 +649,7 @@ function initStories() {
         storiesTopics.classList.toggle("is-ready", ready);
         storiesTopics.setAttribute("aria-hidden", ready ? "false" : "true");
         const slots = topicsT > 0.001 ? storiesEnsureCast() : [];
-        // 갤러리 등장/퇴장 트윈 중에는 슬롯에 사용 중인 썸네일을 해제하지 않습니다.
+        // 등장·퇴장 중에는 주제 슬롯에서 쓰는 썸네일을 해제하지 않는다.
         if (topicsT <= 0.001 && !switching) storiesReleaseCast();
         if (!thumbs) return;
         storiesThumbs.forEach(thumb => {
@@ -1134,7 +1129,7 @@ function initStories() {
 
     let storiesSlotCache = null;
 
-    // 움직이기 전 슬롯 위치를 캐시합니다. 전환 중 좌표를 다시 재면 카드가 원래 자리로 튈 수 있습니다.
+    // 이동 전에 슬롯 위치를 저장한다. 전환 중 다시 측정하면 카드가 튄다.
     function storiesSettledSlots() {
         if (storiesSlotCache && storiesSlotCache.length && storiesSlotCache[0].w > 2) return storiesSlotCache;
         const y = gsap.getProperty(storiesTopics, "y");
@@ -1146,7 +1141,7 @@ function initStories() {
         return points;
     }
 
-    // 별도 이미지를 복제하지 않고 갤러리 썸네일을 주제 슬롯에 재사용합니다.
+    // 주제 슬롯은 갤러리의 썸네일을 재사용한다.
     function storiesEnsureCast() {
         if (storiesCast.length) return storiesSettledSlots();
         const points = storiesSettledSlots();
@@ -1257,10 +1252,9 @@ function initStories() {
     }
 }
 
-// ============================================================================
 // 06. 동화에서 동요로: 선 그리기, LP, 흰 원 전환
-// ============================================================================
-// 동화·동요가 같은 점을 공유합니다. SVG 좌표를 화면 좌표로 바꿔 배치합니다.
+// ---------------------------------------------------------------------------
+// 동화와 동요가 공유하는 점. SVG 좌표를 화면 좌표로 변환해 배치한다.
 let scrollDrawActive = false;
 let scrollDrawProgress = 0;
 let scrollDrawHold = 0;
@@ -1280,7 +1274,7 @@ function scrollDrawLengths() {
     return { noteLen, lpLen, total: noteLen + lpLen || 1 };
 }
 
-// 마스크 경로와 LP 경로를 하나의 길이로 연결합니다. getScreenCTM에는 LP의 translate도 포함됩니다.
+// 마스크와 LP 경로의 길이를 연결한다. getScreenCTM에 LP의 translate가 포함된다.
 function scrollDotPoint(progress) {
     if (!scrollDrawPath) return null;
     const { noteLen, lpLen, total } = scrollDrawLengths();
@@ -1326,7 +1320,7 @@ function alignScrollDraw() {
     scrollDrawSvg.style.transform = `translate(${shift}px, ${scrollDrawHold}px)`;
 }
 
-// 2072/2520은 SVG 안의 레코드 중심 좌표입니다. 도안을 바꾸면 이 기준도 함께 확인합니다.
+// 2072/2520: SVG의 레코드 중심. 도안을 바꾸면 함께 수정할 것.
 function updateRecordHold() {
     if (scrollDrawMeasuring || !scrollDrawSvg || !scrollLpPath) {
         scrollDrawHold = 0;
@@ -1410,7 +1404,7 @@ function hideScrollExit() {
     if (scrollDot && scrollDrawProgress >= 0.995) gsap.set(scrollDot, { opacity: 0, scale: 1 });
 }
 
-// 레코드 아래 연결선·점·확대 원은 동일한 화면 중앙 X축을 사용해야 선이 꺾이지 않습니다.
+// 연결선·점·확대 원의 X좌표를 맞춰 레코드 아래의 선을 곧게 유지한다.
 function paintScrollExit() {
     if (!scrollExitPath || !scrollDrawPath || !scrollOpen || reduceMotion) return;
     const openRect = scrollOpen.getBoundingClientRect();
@@ -1502,7 +1496,7 @@ function setDrawOffset(path, offset) {
     path.setAttribute("stroke-dashoffset", offset);
 }
 
-// 마스크의 드러나는 길이와 점의 위치는 같은 진행률을 사용합니다. 측정 후에는 점도 다시 배치합니다.
+// 마스크와 점은 같은 진행률을 사용한다. 경로를 측정하면 점도 다시 배치한다.
 function initScrollDraw() {
     if (!scrollDrawSvg || !scrollDrawPath) return;
     if (scrollDot) document.body.appendChild(scrollDot);
@@ -1590,9 +1584,8 @@ function initScrollDraw() {
     }
 }
 
-// ============================================================================
 // 07. 동요: 미리 듣기, 제목 교체, 390곡의 두 정지 지점
-// ============================================================================
+// ---------------------------------------------------------------------------
 const songScroll = document.querySelector(".song-scroll");
 const songStage = document.querySelector(".song-stage");
 const songIntro = document.querySelector(".song-intro");
@@ -1609,7 +1602,7 @@ const songHint = document.querySelector(".song-hint");
 const songDefaultHint = songHint ? songHint.textContent : "";
 const songAudio = new Audio();
 songAudio.preload = "none";
-// 주제 이름·곡 수·대표 이미지·음원은 이 배열에서 함께 수정합니다.
+// 동요 주제, 곡 수, 이미지, 음원은 아래 배열에서 관리한다.
 const songCatalog = [
     { name: "세계 유명 동요", count: 131, image: "images/song-thumb1.png", audio: "mp3/music_cont01.mp3" },
     { name: "율동 동요", count: 13, image: "images/song-thumb2.png", audio: "mp3/music_cont02.mp3" },
@@ -1633,7 +1626,7 @@ function songAudioFailed() {
     if (songHint) songHint.textContent = "음악을 재생하지 못했어요. 주제를 다시 눌러주세요.";
 }
 
-// 곡 전환 요청 번호로 이전 play()의 늦은 실패 응답이 새 곡을 중단하지 못하게 합니다.
+// 이전 play()의 실패 응답이 새 곡을 중단하지 않도록 요청 번호를 확인한다.
 function playSongAudio() {
     const request = ++songPlayRequest;
     const source = songCatalog[songIndex].audio;
@@ -1734,7 +1727,7 @@ function placeSongIntroScale() {
     });
 }
 
-// 흰 원이 커지는 동안 제목을 body로 옮겨 부모의 잘림과 고정 좌표 간섭을 피하고, 이후 원위치로 돌립니다.
+// 흰 원이 커지는 동안 제목을 body로 옮긴다. 부모의 잘림·고정 좌표 간섭을 피한 뒤 복원.
 function paintSong() {
     if (!songScroll || !songIntro || !songPlayer || reduceMotion) return;
     placeSongIntroScale();
@@ -1812,12 +1805,12 @@ function initSong() {
     }
 }
 
-// 제목 교체와 첫 정지 지점이 같은 높이를 공유해야 390곡이 중앙에서 정확히 이어집니다.
+// 제목 교체와 390곡의 첫 정지 지점은 같은 높이를 사용한다.
 function songCompactHeight(content) {
     return Math.min(content.offsetHeight, Math.max(200, Math.min(300, window.innerHeight * 0.3)));
 }
 
-// pin은 바깥 컨테이너만 고정합니다. 실제 이동/펼침은 안쪽 content에만 적용해야 역방향 재진입이 튀지 않습니다.
+// pin은 바깥 컨테이너에만 적용한다. 안쪽 content를 움직여야 역방향 재진입 때 튀지 않는다.
 function initSongMix() {
     const content = document.querySelector(".song-content");
     const pin = content?.closest(".song-content-pin");
@@ -1831,7 +1824,7 @@ function initSongMix() {
     const closedHeight = () => songCompactHeight(content);
     const centeredTop = () => (window.innerHeight - closedHeight()) / 2;
     const expandedTop = () => Math.max(12, (window.innerHeight - content.offsetHeight) / 2);
-    // 패널을 위로 올린 만큼 다음 섹션 앞의 빈 공간도 줄입니다.
+    // 패널을 올린 만큼 다음 섹션 앞의 여백도 줄인다.
     const updateExpandedLift = () => {
         pin.style.setProperty("--song-expanded-lift", `${expandedTop() - centeredTop()}px`);
     };
@@ -1849,14 +1842,14 @@ function initSongMix() {
             end: () => `+=${Math.max(440, Math.min(720, window.innerHeight * 0.65))}`,
             pin,
             pinSpacing: true,
-            // 경계에 도달하기 전에 고정 위치를 선보정하면 역방향에서 순간 점프가 생깁니다.
+            // 역방향 점프 방지를 위해 anticipatePin을 사용하지 않는다.
             anticipatePin: 0,
             scrub: true,
             invalidateOnRefresh: true,
             onRefreshInit: updateExpandedLift,
             snap: {
                 snapTo: progress => {
-                    // 내려갈 때만 두 지점에 붙이고, 올라갈 때는 사용자의 입력을 그대로 따릅니다.
+                    // 아래로 스크롤할 때만 두 지점에 스냅한다.
                     if (timeline.scrollTrigger.direction < 0) return progress;
                     if (progress <= 0.015 || progress >= 0.985) return Math.round(progress);
                     return progress < 0.22 ? 0.14 : progress < 0.94 ? 0.86 : 1;
@@ -1903,7 +1896,7 @@ function initSongMix() {
     timeline.set({}, {}, 1);
 }
 
-// CSS의 is-song-handoff가 두 장면을 겹칩니다. 제목이 올라간 자리에 390곡 사각형이 들어옵니다.
+// is-song-handoff가 제목과 390곡 패널을 겹쳐 배치한다.
 function initSongIntroFold() {
     const content = document.querySelector(".song-content");
     const pin = content?.closest(".song-content-pin");
@@ -1932,10 +1925,9 @@ function initSongIntroFold() {
     }, 0.1);
 }
 
-// ============================================================================
 // 08. CLASS: 이용 절차, 소개 영상, 종류별 표
-// ============================================================================
-// 이용 절차 ol은 한 묶음으로, 화면에 1/3 들어오면 공개합니다. 제목 블록은 완전히 들어왔을 때 공개합니다.
+// ---------------------------------------------------------------------------
+// 이용 절차는 1/3, 제목은 전체가 화면에 들어오면 표시한다.
 function initClassReveal() {
     const section = document.querySelector(".class-section");
     if (!section) return;
@@ -1947,7 +1939,7 @@ function initClassReveal() {
         queued = false;
         const viewportHeight = window.innerHeight;
         blocks.forEach(block => {
-            // 등장 효과의 translateY가 감지 위치를 바꾸지 않도록 레이아웃 좌표를 사용합니다.
+            // 등장 효과의 translateY를 제외한 레이아웃 좌표로 진입을 판단한다.
             const top = block.offsetParent.getBoundingClientRect().top + block.offsetTop;
             const revealPoint = block.matches(".class-steps")
                 ? top + Math.min(block.offsetHeight, viewportHeight) / 3
@@ -2010,7 +2002,7 @@ function initClassContentReveal() {
 
         const types = document.querySelector(".class-types");
         if (types) {
-            // 영상이 완전히 펼쳐진 다음 CLASS 제목과 표를 공개합니다.
+            // 영상이 펼쳐진 뒤 CLASS 제목과 표를 표시한다.
             unfold.fromTo(types, { autoAlpha: 0 }, {
                 autoAlpha: 1,
                 duration: 0.3,
@@ -2019,7 +2011,7 @@ function initClassContentReveal() {
         }
     }
 
-    // rowspan으로 묶인 종류 이름과 해당 행들은 하나의 단위로 나타냅니다.
+    // rowspan으로 묶인 종류 이름과 행들은 함께 표시한다.
     document.querySelectorAll(".class-table > tbody").forEach(group => {
         gsap.fromTo(group.querySelectorAll("th, td"), {
             autoAlpha: 0,
@@ -2039,7 +2031,7 @@ function initClassContentReveal() {
     });
 }
 
-// 클래스 선택은 최대 3개이며, 소개 영상은 native dialog의 열기/닫기와 함께 재생 상태를 정리합니다.
+// 클래스는 최대 3개 선택. 영상 재생은 dialog의 열기·닫기에 맞춘다.
 function initClassSection() {
     initClassReveal();
     initClassContentReveal();
@@ -2047,7 +2039,9 @@ function initClassSection() {
     const choices = [...document.querySelectorAll('.class-choice-grid input[type="checkbox"]')];
     const updateChoices = () => {
         const atLimit = choices.filter(input => input.checked).length >= 3;
-        choices.forEach(input => { input.disabled = atLimit && !input.checked; });
+        choices.forEach(input => {
+            input.disabled = atLimit && !input.checked;
+        });
     };
     choices.forEach(input => input.addEventListener("change", updateChoices));
     updateChoices();
@@ -2080,10 +2074,9 @@ function initClassSection() {
     });
 }
 
-// ============================================================================
 // 09. 주요 학습자료: 일반 스크롤 목록과 상세 탭
-// ============================================================================
-// 여기는 pin이나 강제 스냅을 사용하지 않습니다. 현재 항목 강조와 키보드로 조작 가능한 상세 탭만 갱신합니다.
+// ---------------------------------------------------------------------------
+// 일반 스크롤 목록. 현재 항목 강조와 상세 탭을 관리한다.
 function initLearningMaterials() {
     const section = document.querySelector(".materials-section");
     if (!section) return;
@@ -2158,10 +2151,9 @@ function initLearningMaterials() {
     });
 }
 
-// ============================================================================
 // 10. 동기부여 이벤트: 고정 메뉴, 현재 항목, 본문 등장 효과
-// ============================================================================
-// 원본의 네 이벤트는 HTML에서 관리하며, 일반 스크롤로 순서대로 읽을 수 있습니다.
+// ---------------------------------------------------------------------------
+// 이벤트 내용은 HTML에서 관리한다.
 function initMotivationEvents() {
     const section = document.querySelector(".events-section");
     if (!section) return;
@@ -2178,7 +2170,7 @@ function initMotivationEvents() {
         });
     };
     const updateCurrent = () => {
-        // 고정 메뉴 바로 아래로 제목이 들어오면 현재 항목을 바꿉니다.
+        // 제목이 고정 메뉴 아래에 도착하면 현재 항목을 바꾼다.
         const line = navigation.offsetHeight + 25;
         let index = 0;
         cards.forEach((card, cardIndex) => {
@@ -2187,13 +2179,13 @@ function initMotivationEvents() {
         activate(index);
     };
     const refreshNavigation = () => {
-        // 모바일의 두 줄 메뉴 높이까지 반영해 링크 이동 시 제목이 가려지지 않게 합니다.
+        // 두 줄 메뉴의 높이도 링크 이동 여백에 반영한다.
         section.style.setProperty("--events-nav-height", `${navigation.offsetHeight}px`);
         updateCurrent();
     };
     refreshNavigation();
-    // 이벤트 메뉴 이동에만 부드러운 스크롤을 적용합니다.
-    // scroll-margin-top으로 고정 메뉴 높이를 반영하며, 모션 감소 설정에서는 즉시 이동합니다.
+    // 부드러운 이동은 이벤트 메뉴에만 적용한다.
+    // 메뉴 높이는 scroll-margin-top으로 반영. 모션 감소 설정에서는 즉시 이동한다.
     links.forEach(link => {
         link.addEventListener("click", event => {
             if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -2233,9 +2225,8 @@ function initMotivationEvents() {
     });
 }
 
-// ============================================================================
 // 11. 회비 안내: 기간 선택, 금액 전환, 스크롤 등장 효과
-// ============================================================================
+// ---------------------------------------------------------------------------
 function initMembership() {
     const section = document.querySelector(".membership-section");
     if (!section) return;
@@ -2253,7 +2244,7 @@ function initMembership() {
     const monthly = section.querySelector("#membershipMonthly");
     const saving = section.querySelector("#membershipSaving");
 
-    // 회비는 HTML의 data-*만 읽습니다. 월 환산은 총액 ÷ 개월 수를 원 단위로 반올림합니다.
+    // 회비는 HTML의 data-*에서 읽는다. 월 환산액은 총액 ÷ 개월 수를 원 단위 반올림.
     const amountsFor = option => {
         const price = Number(option.dataset.price);
         return {
@@ -2276,42 +2267,240 @@ function initMembership() {
         original.textContent = `${numberFormat.format(Number(option.dataset.original))}원`;
         discount.textContent = option.dataset.discount === "0" ? "기본 요금" : `${option.dataset.discount}% 할인`;
 
-        // 빠르게 기간을 바꿔도 이전 애니메이션이 새 금액을 덮어쓰지 않도록 중단합니다.
+        // 연속 선택 시 이전 금액 트윈을 중단한다.
         gsap.killTweensOf(amounts);
         if (reduceMotion || !announce) {
             Object.assign(amounts, next);
             renderAmounts();
         } else {
-            gsap.to(amounts, { ...next, duration: 0.45, ease: "power2.out", onUpdate: renderAmounts });
+            gsap.to(amounts, {
+                ...next,
+                duration: 0.45,
+                ease: "power2.out",
+                onUpdate: renderAmounts
+            });
         }
 
-        // 숫자 애니메이션의 중간값 대신 최종 선택 금액만 보조기기에 알립니다.
+        // 스크린 리더에는 애니메이션 중간값이 아닌 최종 금액을 알린다.
         if (announce) {
             announcement.textContent = `${option.value}개월, ${option.dataset.days}일 이용. 총 ${numberFormat.format(next.total)}원, 월 환산 ${numberFormat.format(next.monthly)}원, 할인액 ${numberFormat.format(next.saving)}원.`;
         }
     };
     selectPeriod(selected, false);
-    // 네이티브 라디오를 사용해 Tab과 방향키로도 기간을 선택할 수 있습니다.
+    // 라디오의 기본 Tab·방향키 동작을 사용한다.
     options.forEach(option => option.addEventListener("change", () => selectPeriod(option)));
 
     if (reduceMotion) return;
-    // 각 블록이 화면에 들어올 때 공개합니다. 이 섹션은 pin이나 스크롤 잠금을 사용하지 않습니다.
-    // visibility는 숨기지 않아 아직 화면 밖에 있는 라디오와 링크에도 키보드로 접근할 수 있습니다.
+    // 각 블록이 화면에 들어올 때 표시한다.
+    // visibility를 유지해야 화면 밖의 라디오와 링크에도 키보드로 접근할 수 있다.
     section.querySelectorAll(".membership-header, .membership-option, .membership-summary, .membership-note").forEach(block => {
         gsap.fromTo(block, { opacity: 0, y: 24 }, {
             opacity: 1,
             y: 0,
             duration: 0.55,
             ease: "power2.out",
-            scrollTrigger: { trigger: block, start: "top 92%", toggleActions: "play none none reverse" }
+            scrollTrigger: {
+                trigger: block,
+                start: "top 92%",
+                toggleActions: "play none none reverse"
+            }
         });
     });
 }
 
-// ============================================================================
-// 12. 실행 순서
-// ============================================================================
-// 동요의 겹침 설정 → 고정 구간 생성 → 선 좌표 측정 순서를 유지합니다.
+// 12. 가족 사용
+// ---------------------------------------------------------------------------
+function initFamily() {
+    const section = document.querySelector(".family-section");
+    if (!section || reduceMotion) return;
+
+    // 블록별로 진입할 때 표시한다. 화면 고정 없이 다음 내용으로 이어진다.
+    section.querySelectorAll(".family-header, .family-copy, .family-figure, .family-detail").forEach(block => {
+        const illustration = block.classList.contains("family-figure");
+        gsap.fromTo(block, { opacity: 0, y: illustration ? 32 : 24 }, {
+            opacity: 1,
+            y: 0,
+            duration: illustration ? 0.75 : 0.55,
+            ease: "power2.out",
+            scrollTrigger: {
+                trigger: block,
+                start: "top 92%",
+                toggleActions: "play none none reverse"
+            }
+        });
+    });
+}
+
+// 13. 주요 수상: 연도 탐색, 사진 전환, 원본 이미지 보기
+// ---------------------------------------------------------------------------
+function initAwardsIntro(section) {
+    const intro = section.querySelector(".awards-cinematic");
+    if (!intro || reduceMotion) return;
+    const stage = intro.querySelector(".awards-cinematic-stage");
+    const copy = intro.querySelector(".awards-cinematic-copy");
+    const reels = [...intro.querySelectorAll(".awards-word-reel")];
+    const frames = reels.map(reel => [...reel.querySelectorAll("image")]);
+    // SVG에 배치된 24개 썸네일을 원본 목록으로 사용한다. 각 열은 네 프레임을 재활용한다.
+    const thumbnails = [...new Set(frames.flat().map(image => image.getAttribute("href")))];
+    const reelState = { frame: 0 };
+    const renderReels = () => {
+        reels.forEach((reel, column) => {
+            const position = reelState.frame * (1 + column * 0.045) + column * 0.17;
+            const frame = Math.floor(position);
+            const offset = (position - frame) * 160;
+            reel.setAttribute("transform", `translate(0 ${-offset})`);
+            frames[column].forEach((image, row) => {
+                const source = thumbnails[(frame + column * 4 + row) % thumbnails.length];
+                if (image.getAttribute("href") !== source) image.setAttribute("href", source);
+            });
+        });
+    };
+    section.classList.add("has-awards-cinematic");
+    renderReels();
+
+    // 스크롤로 프레임을 넘긴다. 역방향에서도 같은 썸네일과 위치로 돌아간다.
+    const timeline = gsap.timeline({
+        scrollTrigger: {
+            id: "awards-intro",
+            trigger: intro,
+            start: "top top",
+            end: "bottom bottom",
+            scrub: 0.45,
+            invalidateOnRefresh: true
+        }
+    });
+    timeline.fromTo(reelState, { frame: 0 }, { frame: 24, duration: 0.58, ease: "none", onUpdate: renderReels }, 0);
+    timeline.fromTo(copy, { opacity: 0.65, scale: 1.22 }, {
+        opacity: 1,
+        scale: 1,
+        duration: 0.24,
+        ease: "power2.out"
+    }, 0);
+    timeline.to(copy, { opacity: 0, scale: 1.12, duration: 0.18, ease: "power2.inOut" }, 0.34);
+    timeline.fromTo(stage, { opacity: 1 }, { opacity: 0, duration: 0.24, ease: "none" }, 0.76);
+}
+
+function initAwards() {
+    const section = document.querySelector(".awards-section");
+    if (!section) return;
+    initAwardsIntro(section);
+    const chapters = [...section.querySelectorAll(".awards-chapter")];
+    const links = [...section.querySelectorAll(".awards-nav a")];
+    const rail = section.querySelector(".awards-rail");
+    const year = section.querySelector(".awards-current-year");
+    const compact = window.matchMedia("(max-width: 900px)");
+    let activeIndex = -1;
+
+    const activate = index => {
+        if (index === activeIndex) return;
+        activeIndex = index;
+        links.forEach((link, linkIndex) => {
+            if (linkIndex === index) link.setAttribute("aria-current", "true");
+            else link.removeAttribute("aria-current");
+        });
+        year.textContent = chapters[index].dataset.year;
+        gsap.killTweensOf(year);
+        if (!reduceMotion && !compact.matches) {
+            gsap.fromTo(year, { opacity: 0, yPercent: 80 }, {
+                opacity: 1,
+                yPercent: 0,
+                duration: 0.5,
+                ease: "power3.out"
+            });
+        }
+    };
+    const updateCurrent = () => {
+        const line = Math.max(compact.matches ? rail.offsetHeight + 25 : 0, Math.min(window.innerHeight * 0.35, 320));
+        let current = 0;
+        chapters.forEach((chapter, index) => {
+            if (chapter.getBoundingClientRect().top <= line) current = index;
+        });
+        // 하단 여백이 없어도 마지막 수상 기록이 모두 보이면 마지막 연도를 선택한다.
+        if (chapters[chapters.length - 1].getBoundingClientRect().bottom <= window.innerHeight + 1) {
+            current = chapters.length - 1;
+        }
+        activate(current);
+    };
+    const refresh = () => {
+        section.style.setProperty("--awards-nav-height", `${rail.offsetHeight}px`);
+        updateCurrent();
+    };
+    refresh();
+    ScrollTrigger.create({
+        trigger: section,
+        start: "top bottom",
+        end: "bottom top",
+        onUpdate: updateCurrent,
+        onRefresh: refresh
+    });
+
+    links.forEach((link, index) => {
+        link.addEventListener("click", event => {
+            if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            chapters[index].scrollIntoView({ behavior: reduceMotion ? "instant" : "smooth", block: "start" });
+            if (window.location.hash !== link.hash) history.pushState(null, "", link.hash);
+        });
+    });
+
+    const dialog = section.querySelector("#awardsDialog");
+    const dialogImage = section.querySelector("#awardsDialogImage");
+    const dialogTitle = section.querySelector("#awardsDialogTitle");
+    if (dialog && typeof dialog.showModal === "function") {
+        section.querySelectorAll(".awards-photo").forEach(button => {
+            button.addEventListener("click", () => {
+                const image = button.querySelector("img");
+                const entry = button.closest(".awards-entry");
+                dialogTitle.textContent = `${entry.querySelector(".awards-entry-year").textContent} · ${entry.querySelector(".awards-entry-title").textContent}`;
+                dialogImage.src = image.currentSrc || image.src;
+                dialogImage.alt = image.alt;
+                dialog.showModal();
+                document.documentElement.classList.add("awards-image-open");
+            });
+        });
+        dialog.querySelector(".awards-dialog-close").addEventListener("click", () => dialog.close());
+        dialog.addEventListener("click", event => {
+            if (event.target === dialog) dialog.close();
+        });
+        dialog.addEventListener("close", () => {
+            document.documentElement.classList.remove("awards-image-open");
+            dialogImage.removeAttribute("src");
+        });
+    }
+
+    if (reduceMotion) return;
+    gsap.fromTo(section.querySelectorAll(".awards-title-line > span"), { yPercent: 110 }, {
+        yPercent: 0,
+        duration: 0.9,
+        stagger: 0.12,
+        ease: "power3.out",
+        scrollTrigger: { trigger: section.querySelector(".awards-header"), start: "top 85%", toggleActions: "play none none reverse" }
+    });
+
+    // 사진은 스크롤 위치에 맞춰 천천히 정렬한다. 바깥 버튼은 고정해 좌표와 키보드 초점을 유지한다.
+    section.querySelectorAll(".awards-photo").forEach(button => {
+        gsap.fromTo(button.querySelector(".awards-photo-media"), { opacity: 0.55, yPercent: 9, scale: 1.08 }, {
+            opacity: 1,
+            yPercent: 0,
+            scale: 1,
+            ease: "none",
+            scrollTrigger: { trigger: button, start: "top 92%", end: "top 48%", scrub: 0.5 }
+        });
+    });
+    section.querySelectorAll(".awards-chapter-header, .awards-caption, .awards-entry--text").forEach(block => {
+        gsap.fromTo(block, { opacity: 0, y: 20 }, {
+            opacity: 1,
+            y: 0,
+            duration: 0.6,
+            ease: "power2.out",
+            scrollTrigger: { trigger: block, start: "top 94%", toggleActions: "play none none reverse" }
+        });
+    });
+}
+
+// 14. 실행 순서
+// ---------------------------------------------------------------------------
+// 동요 겹침 설정 → 고정 구간 생성 → 선 좌표 측정 순서를 유지할 것.
 initHero();
 initPrinciplesIntro();
 initPrinciplesToggles();
@@ -2326,3 +2515,5 @@ initClassSection();
 initLearningMaterials();
 initMotivationEvents();
 initMembership();
+initFamily();
+initAwards();
