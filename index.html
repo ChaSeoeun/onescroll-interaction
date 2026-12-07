@@ -8,72 +8,171 @@
     <link rel="stylesheet"
         href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
     <link rel="stylesheet" href="css/common.css?v=20261203-cleanup-1">
-    <link rel="stylesheet" href="css/style.css?v=20261203-awards-year-2">
+    <link rel="stylesheet" href="css/style.css?v=20261207-awards-handoff-1">
 </head>
 
 <body>
-    <!-- 첫 화면 -->
-    <section class="story" id="story">
-        <div class="story__media">
-            <div class="story__sticky">
-                <div class="screen" id="screen">
-                    <div class="screen__track" id="screenTrack">
-                        <img class="hero" id="hero" src="images/top-main-cont.png" alt="영어동화 세상, 리틀팍스">
-                        <img class="screen__next" id="screenNext" src="images/fox-book-list.png" alt="리틀팍스 전체 동화 목록">
-                        <video class="screen__video" id="screenVideo"
-                            poster="https://cdn.littlefox.co.kr/contents_5/series/thumb/720/FS0110/6030d82f4513e01a07ed844d704892c7.png?_=1697521322"
-                            autoplay muted loop playsinline controls>
-                            <source
-                                src="https://cdn.littlefox.co.kr/contents_5/series/movie/720/FS0110/a22115e45787c90e9abed6fb0fec79f3.mp4?_=1697521322"
-                                type="video/mp4">
-                        </video>
+    <!-- 첫 화면: 큰 그림이 PC 안으로 들어온 뒤 기기별 화면을 체험한다. -->
+    <section class="story" id="story" aria-labelledby="heroTitle">
+        <div class="story__layout">
+            <div class="story__content">
+                <div class="story__spacer" aria-hidden="true"></div>
+                <div class="story__copy">
+                    <div class="story__copy-inner">
+                        <p class="copy__eyebrow">LITTLE FOX</p>
+                        <h1 id="heroTitle">이야기 속에서<br>영어가 시작됩니다</h1>
+                        <p class="copy__desc">
+                            리틀팍스는 애니메이션 영어 영상과 동화 책(eBook, Printable Book)을
+                            마음껏 보고 읽을 수 있는 영어 동화 도서관입니다.
+                        </p>
+                        <p class="copy__desc">
+                            매월 진행되는 CLASS를 통해 듣기, 읽기뿐만 아니라
+                            말하기, 쓰기 실력까지 키울 수 있습니다.
+                        </p>
                     </div>
                 </div>
-                <img class="frame" id="frame" src="images/pc-frame-cut.png" alt="" aria-hidden="true">
-                <p class="hint" id="hint">스크롤</p>
+                <article class="story__statement" id="copyNext">
+                    <h2 class="copy__title">영어 걱정 없는<br>세상을 위하여!</h2>
+                    <p class="copy__desc">
+                        영어를 모국어로 사용하지 않는 <strong>한국에서 영어를 습득하려면, 차고 넘치도록 영어 영상을 들어야(Listening) 하고, 영어 책도 읽어야(Reading)
+                            합니다.</strong> 상대가 말하는 것을 알아들어야 말을 할 수 있고(Speaking), 읽고 이해할 수 있어야 쓸 수 있기(Writing) 때문입니다.
+                        <br><br>
+                        그래서 2000년에 리틀팍스를 만들고, 20년 넘게 오직 이해하기 쉽고 재미있는 애니메이션 영어 영상과 동화 책 제작에만 전념해왔습니다. 2020년부터는 영상과 책 제작을 넘어,
+                        리틀팍스 CLASS를 만들어 영어 학습 전반을 직접 이끄는 역할을 하고 있습니다.
+                    </p>
+                </article>
+            </div>
+            <div class="story__preview">
+                <div class="story__opening" aria-hidden="true">
+                    <div class="opening-scene">
+                        <div class="opening-scene__heading">
+                            <p class="opening-scene__brand">LITTLE FOX</p>
+                            <p class="opening-scene__title">영어동화 세상,<br><strong>리틀팍스</strong></p>
+                        </div>
+                        <img class="opening-scene__characters" src="images/hero-picnic-v2.png" alt="" width="1774" height="887" fetchpriority="high">
+                        <p class="opening-scene__scroll">SCROLL TO EXPLORE<span></span></p>
+                    </div>
+                    <div class="opening-monitor-scene">
+                        <img src="images/hero-picnic-v2.png" alt="" width="1774" height="887">
+                    </div>
+                </div>
+                <div class="preview-stage">
+                    <div class="preview-device" id="devicePreview" data-device="desktop" data-orientation="landscape" role="group" aria-label="PC에서 보는 리틀팍스">
+                        <div class="preview-device__hardware">
+                            <div class="preview-device__body">
+                                <div class="preview-device__screen">
+                                    <div class="preview-device__content">
+                                        <img class="preview-catalog" src="images/fox-book-list.png" alt="" width="1513" height="1039" aria-hidden="true">
+                                        <div class="preview-mobile-home" tabindex="0" role="region" aria-label="리틀팍스 모바일 홈 화면" aria-describedby="previewStatus">
+                                            <div class="preview-mobile-image">
+                                                <img src="images/mobile-home-screen.jpg" alt="리틀팍스 모바일 홈: 새 동화, 최근 본 동화·동요, 자주 찾는 시리즈와 추천 동화" width="1080" height="5846" loading="lazy" decoding="async">
+                                            </div>
+                                        </div>
+                                        <div class="preview-mobile-scroll-cue" aria-hidden="true">
+                                            <svg viewBox="0 0 24 24" fill="none"><path d="M12 3v18M7 8l5-5 5 5M7 16l5 5 5-5"/></svg>
+                                            <span>위아래로 스크롤</span>
+                                        </div>
+                                        <video class="preview-video" id="screenVideo" poster="images/hero-video-poster.png" muted loop playsinline controls preload="none" tabindex="0" aria-label="리틀팍스 동화 미리보기" hidden>
+                                            <source src="https://cdn.littlefox.co.kr/contents_5/series/movie/720/FS0110/a22115e45787c90e9abed6fb0fec79f3.mp4?_=1697521322" type="video/mp4">
+                                        </video>
+                                        <button class="preview-close" type="button" hidden>미리보기로 돌아가기</button>
+                                    </div>
+                                </div>
+                                <svg class="preview-phone-frame" viewBox="136 17 749 1506" preserveAspectRatio="none" aria-hidden="true"><image href="images/phone-reference-frame.png" x="0" y="0" width="1024" height="1536" /></svg>
+                            </div>
+                            <div class="preview-device__stand" aria-hidden="true"></div>
+                            <div class="preview-device__foot" aria-hidden="true"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="preview-controls">
+                    <div class="preview-tabs" role="group" aria-label="미리 볼 기기 선택">
+                        <button type="button" class="preview-tab" data-preview-device="desktop" aria-pressed="true" aria-controls="devicePreview">
+                            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v4m-4 0h8"/></svg><span>PC</span>
+                        </button>
+                        <button type="button" class="preview-tab" data-preview-device="tablet" aria-pressed="false" aria-controls="devicePreview">
+                            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M11 18h2"/></svg><span>태블릿</span>
+                        </button>
+                        <button type="button" class="preview-tab" data-preview-device="mobile" aria-pressed="false" aria-controls="devicePreview">
+                            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 5h4m-3 14h2"/></svg><span>모바일</span>
+                        </button>
+                    </div>
+                    <button class="preview-rotate" type="button" id="previewRotate" aria-controls="devicePreview" hidden>
+                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 10a8 8 0 1 0-2 8M20 4v6h-6"/></svg><span>세로로 회전</span>
+                    </button>
+                    <p class="preview-mobile-notice" id="previewMobileNotice" hidden>모바일(앱) 버전에서는 가로모드를 지원하지 않습니다.</p>
+                </div>
+                <div class="preview-footer">
+                    <p class="preview-caption" id="previewStatus" role="status" aria-live="polite" aria-atomic="true">PC</p>
+                    <button class="preview-play" type="button" aria-controls="screenVideo">
+                        <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="m7 4 9 6-9 6z"/></svg>동화 영상 보기
+                    </button>
+                </div>
             </div>
         </div>
-        <aside class="copy" id="copy">
-            <div id="copySpacer"></div>
-            <article class="copy__block">
-                <p class="copy__eyebrow">LITTLE FOX</p>
-                <h2 class="copy__title">이야기 속에서<br>영어가 시작됩니다</h2>
-                <p class="copy__desc">
-                    리틀팍스는 애니메이션 영어 영상과 동화 책(eBook, Printable Book)을<br>
-                    마음껏 보고 읽을 수 있는 영어 동화 도서관입니다.<br>
-                    매월 진행되는 CLASS를 통해 듣기, 읽기뿐만 아니라<br>
-                    말하기, 쓰기 실력까지 키울 수 있습니다.
-                </p>
-            </article>
-            <article class="copy__block" id="copyNext">
-                <p class="copy__eyebrow">LITTLE FOX</p>
-                <h2 class="copy__title">영어 걱정 없는<br>세상을 위하여!</h2>
-                <p class="copy__desc">
-                    영어를 모국어로 사용하지 않는 <strong>한국에서 영어를 습득하려면, 차고 넘치도록 영어 영상을 들어야(Listening) 하고, 영어 책도 읽어야(Reading)
-                        합니다.</strong> 상대가 말하는 것을 알아들어야 말을 할 수 있고(Speaking), 읽고 이해할 수 있어야 쓸 수 있기(Writing) 때문입니다.
-                    <br><br>
-                    그래서 2000년에 리틀팍스를 만들고, 20년 넘게 오직 이해하기 쉽고 재미있는 애니메이션 영어 영상과 동화 책 제작에만 전념해왔습니다. 2020년부터는 영상과 책 제작을 넘어,
-                    리틀팍스 CLASS를 만들어 영어 학습 전반을 직접 이끄는 역할을 하고 있습니다.
-                </p>
-            </article>
-        </aside>
     </section>
 
     <!-- 교육 철학 -->
     <section class="principles" id="principles">
         <div class="principles__sticky">
             <h2 class="principles__title">영어교육에 대한 <span>기본 생각</span></h2>
-            <img class="principles__visual" src="images/principles-cont.png"
-                alt="태블릿으로 보는 영어 영상, 듣기·따라하기·말하기 학습 흐름, 추천 콘텐츠">
+            <div class="principles__visual" role="img" aria-label="태블릿으로 보는 리틀팍스 영어 동화, 듣기·따라하기·말하기 학습 흐름, 여섯 가지 추천 동화">
+                <div class="principles__backdrop" aria-hidden="true"></div>
+                <div class="principles-art" aria-hidden="true">
+                    <div class="principles-art__column">
+                        <p class="principles-art__label">동화로 만나는 영어</p>
+                        <div class="principles-art__tablet">
+                            <img src="images/hero-video-poster.png" alt="" width="1280" height="720">
+                            <div class="principles-art__playback">
+                                <svg viewBox="0 0 24 24"><path d="m9 5 11 7-11 7z"/></svg>
+                                <span class="principles-art__track"></span>
+                                <span>01:24</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="principles-art__column">
+                        <p class="principles-art__label">듣고, 따라하고, 말하고</p>
+                        <div class="principles-art__flow">
+                            <div class="principles-art__step">
+                                <span class="principles-art__icon principles-art__icon--listen"><svg viewBox="0 0 32 32" fill="none"><path d="M6 18v-3a10 10 0 0 1 20 0v3M6 17H4v9h6v-9H6Zm20 0h2v9h-6v-9h4Z"/></svg></span>
+                                <span>듣기</span>
+                            </div>
+                            <svg class="principles-art__arrow" viewBox="0 0 24 24" fill="none"><path d="M4 12h15m-6-6 6 6-6 6"/></svg>
+                            <div class="principles-art__step">
+                                <span class="principles-art__icon principles-art__icon--repeat"><svg viewBox="0 0 32 32" fill="none"><path d="M16 9C12 6 7 6 3 7v19c4-1 9-1 13 2m0-19c4-3 9-3 13-2v19c-4-1-9-1-13 2V9Z"/></svg></span>
+                                <span>따라하기</span>
+                            </div>
+                            <svg class="principles-art__arrow" viewBox="0 0 24 24" fill="none"><path d="M4 12h15m-6-6 6 6-6 6"/></svg>
+                            <div class="principles-art__step">
+                                <span class="principles-art__icon principles-art__icon--speak"><svg viewBox="0 0 32 32" fill="none"><rect x="11" y="3" width="10" height="17" rx="5"/><path d="M6 15v2a10 10 0 0 0 20 0v-2M16 27v4m-5 0h10"/></svg></span>
+                                <span>말하기</span>
+                            </div>
+                        </div>
+                        <p class="principles-art__note">이야기를 즐기며 자연스럽게</p>
+                    </div>
+                    <div class="principles-art__column">
+                        <p class="principles-art__label">골라 보는 즐거움</p>
+                        <div class="principles-art__library">
+                            <svg viewBox="122 334 182 117"><image href="images/fox-book-list.png" width="1513" height="1039"/></svg>
+                            <svg viewBox="781 334 182 117"><image href="images/fox-book-list.png" width="1513" height="1039"/></svg>
+                            <svg viewBox="122 486 182 117"><image href="images/fox-book-list.png" width="1513" height="1039"/></svg>
+                            <svg viewBox="781 486 182 117"><image href="images/fox-book-list.png" width="1513" height="1039"/></svg>
+                            <svg viewBox="122 639 182 117"><image href="images/fox-book-list.png" width="1513" height="1039"/></svg>
+                            <svg viewBox="781 639 182 117"><image href="images/fox-book-list.png" width="1513" height="1039"/></svg>
+                        </div>
+                    </div>
+                </div>
+            </div>
             <ul class="principles__points">
                 <li class="is-open">
                     <h3>
-                        <button class="principles__toggle" type="button" aria-expanded="true">
+                        <button class="principles__toggle" type="button" aria-expanded="true" aria-controls="principles-listening">
                             영어도 듣기부터
                             <span class="principles__arrow" aria-hidden="true"></span>
                         </button>
                     </h3>
-                    <div class="principles__panel">
+                    <p class="principles__summary">영어도 모국어처럼, 재미있는 이야기를 충분히 듣는 것부터 시작합니다.</p>
+                    <div class="principles__panel" id="principles-listening">
                         <div class="principles__panel-inner">
                             <p>
                                 우리 어른들이 해왔던 전통적인 방식으로, 파닉스를 익히고 단어를 암기하고 문법을 익혀서 문장을 해석하고 시험에만 대비하는 영어가 아니라, 세계 어디서든지
@@ -84,14 +183,15 @@
                         </div>
                     </div>
                 </li>
-                <li class="is-open">
+                <li>
                     <h3>
-                        <button class="principles__toggle" type="button" aria-expanded="true">
+                        <button class="principles__toggle" type="button" aria-expanded="false" aria-controls="principles-start">
                             가능한 일찍 시작
                             <span class="principles__arrow" aria-hidden="true"></span>
                         </button>
                     </h3>
-                    <div class="principles__panel">
+                    <p class="principles__summary">영어에 대한 거부감이 적을 때, 쉽고 재미있는 동화로 자연스럽게 시작하세요.</p>
+                    <div class="principles__panel" id="principles-start">
                         <div class="principles__panel-inner">
                             <p>
                                 영어를 파닉스부터 시작한다면, 문자를 인지할 수 있는 유초등 시기부터 영어를 학습할 수밖에 없습니다.
@@ -102,14 +202,15 @@
                         </div>
                     </div>
                 </li>
-                <li class="is-open">
+                <li>
                     <h3>
-                        <button class="principles__toggle" type="button" aria-expanded="true">
+                        <button class="principles__toggle" type="button" aria-expanded="false" aria-controls="principles-enjoy">
                             쉽고 재미있게
                             <span class="principles__arrow" aria-hidden="true"></span>
                         </button>
                     </h3>
-                    <div class="principles__panel">
+                    <p class="principles__summary">아이가 좋아하는 동화를 스스로 고르고, 즐겁게 보고 읽을 수 있게 해 주세요.</p>
+                    <div class="principles__panel" id="principles-enjoy">
                         <div class="principles__panel-inner">
                             <p>
                                 영어는 6-10년 꾸준히 지치지 않고 지속해야하기 때문에, 이해하기 쉽고 재미있는 영어 영상과 동화 책을 사용해야 합니다. 어렵고 재미가 없으면 힘들어서
@@ -306,12 +407,16 @@
                         <h2>5,800편</h2>
                         <span>약 450시간의 동화(2026년 10월 기준)</span>
                     </div>
-                    <div class="stories-chart">
+                    <div class="stories-chart" role="img" aria-label="동화 구성 비율: 오리지널 66%, 명작·전래 34%. 주제별 구성 비율: 픽션 77%, 논픽션 23%.">
                         <div class="stories-chart-row">
                             <p>동화 구성 비율</p>
                             <div class="stories-bar">
                                 <span class="stories-seg is-original" data-value="66">오리지널 <b>0%</b></span>
                                 <span class="stories-seg is-classic" data-value="34">명작·전래 <b>0%</b></span>
+                            </div>
+                            <div class="stories-chart-values" aria-hidden="true">
+                                <span>오리지널<strong>66%</strong></span>
+                                <span>명작·전래<strong>34%</strong></span>
                             </div>
                         </div>
                         <div class="stories-chart-row">
@@ -319,6 +424,10 @@
                             <div class="stories-bar">
                                 <span class="stories-seg is-fiction" data-value="77">픽션 <b>0%</b></span>
                                 <span class="stories-seg is-nonfiction" data-value="23">논픽션 <b>0%</b></span>
+                            </div>
+                            <div class="stories-chart-values" aria-hidden="true">
+                                <span>픽션<strong>77%</strong></span>
+                                <span>논픽션<strong>23%</strong></span>
                             </div>
                         </div>
                     </div>
@@ -427,11 +536,12 @@
                                 <div class="stories-topics-slots"></div>
                             </div>
                         </div>
-                        <p class="stories-topics-note stories-in">세계명작과 전래동화부터, 아이들이 좋아하는 판타지/슈퍼히어로/미스터리/공룡, 그리고 아이들이
+                        <p class="stories-topics-note stories-topics-note--full stories-in">세계명작과 전래동화부터, 아이들이 좋아하는 판타지/슈퍼히어로/미스터리/공룡, 그리고 아이들이
                             주변의
                             가족/이웃/우정 이야기, 과거와 현재의 사건과 인물을 통한 자신의 미래를 생각해 볼 수 있는 인물/역사/과학 이야기, 실제적으로 영어 학습에 도움을 줄 수 있는
                             파닉스/생활영어/기초학습까지 다양한 주제를 통해, 아이들의 <strong>영어 학습뿐만 아니라 균형 잡힌 지식과 독서 경험을 할 수 있도록</strong> 돕습니다.
                         </p>
+                        <p class="stories-topics-note stories-topics-note--short stories-in">명작부터 생활영어까지, 아이가 좋아하는 동화를 골라 보세요.</p>
                         <div class="stories-topics-actions stories-in">
                             <button type="button" class="is-solid">모든 동화 보기 →</button>
                             <button type="button" class="is-line">무료 체험</button>
@@ -1731,7 +1841,7 @@
 
         <script src="js/vendor/gsap.min.js"></script>
         <script src="js/vendor/ScrollTrigger.min.js"></script>
-        <script src="js/main.js?v=20261203-cleanup-1"></script>
+        <script src="js/main.js?v=20261207-awards-handoff-1"></script>
     </div>
 </body>
 

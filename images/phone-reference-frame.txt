@@ -1,0 +1,8 @@
+Source: user-provided phone mockup.
+Method: built-in image_gen edit, transparent_background=true.
+Asset: phone-reference-frame.png (1024 × 1536, RGBA).
+Visible phone bounds: x=136, y=17, width=749, height=1506.
+The inline SVG in index.html crops the transparent canvas to these bounds.
+
+Final edit prompt:
+Use case: background-extraction. Edit target: the user's attached front-facing smartphone mockup on a pale gray background. Create a production transparent PNG overlay for an interactive website. Keep the EXACT attached phone design: upright portrait front view, thin dark purple/graphite metallic rim, side buttons, rounded glass corners, and the black pill camera island at the upper center. Remove ONLY the pale gray outer background, the floating floor shadow, and the WHITE SCREEN INTERIOR. Both exterior and screen interior must be genuinely transparent alpha, leaving just the original device bezel/rim, side buttons, and original camera island opaque. Do not replace or redesign the phone. No app content, no new text, no lighting changes, no perspective, no extra objects. Crop tightly to the entire phone's outer bounds INCLUDING side buttons, with minimal equal transparent margin on all sides (about 1% of width). Export one high resolution portrait transparent PNG, screen opening perfectly aligned inside the original bezel.

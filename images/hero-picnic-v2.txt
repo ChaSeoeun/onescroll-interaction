@@ -1,0 +1,12 @@
+Mode: built-in image_gen edit, transparent background.
+Source: hero-source-reference.png (original banner supplied by the user).
+Output: hero-picnic-v2.png. Typography and background are composed in HTML/CSS.
+
+Use case: background-extraction.
+Asset type: transparent hero illustration for Little Fox's official educational website.
+Input image 1 is the edit target and strict character identity/style reference.
+Extract and faithfully enlarge ONLY the central picnic group from this original banner: the small seated Monkey King on the left holding a silver tablet, Rocket Girl in the center in her black eye mask, blue suit, red cape and red boots reading her pink book, and the seated orange Little Fox on the right wearing orange-red headphones and holding his tablet. Keep the cream/yellow checked picnic blanket, the stacked books, and the open book in front.
+Make a beautifully clean, high-resolution 2D animation illustration with the SAME original faces, silhouettes, poses, costumes, colors and fine ink outlines. Preserve the original understated flat cel shading and hand-drawn character proportions; this must feel like official character artwork, not an AI style reinterpretation. The exact recognizability of these three existing characters is crucial.
+Composition: landscape tightly framed isolated picnic group, centered, the blanket nearly fills the width, heads and ears fully inside the canvas with a small transparent margin. Rocket Girl is tallest at center, monkey at lower left, fox at lower right. No additional objects or characters.
+Remove ALL background including sky, trees, bushes, grass, flowers and ALL headline typography. Output a genuine transparent background, not white and not a checkerboard. No ground shadow outside blanket.
+Avoid: 3D, plastic, clay, glossy highlights, realistic materials, volumetric rendering, cinematic lighting, gradients on faces, extra decorative sparkles, redesigning the characters, text, watermarks.

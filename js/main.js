@@ -13,19 +13,6 @@ function lerp(from, to, t) {
     return from + (to - from) * t;
 }
 
-function lerpRect(from, to, t) {
-    return {
-        left: lerp(from.left, to.left, t),
-        top: lerp(from.top, to.top, t),
-        width: lerp(from.width, to.width, t),
-        height: lerp(from.height, to.height, t),
-    };
-}
-
-function rangeProgress(start, distance) {
-    return clamp((window.scrollY - start) / distance, 0, 1);
-}
-
 // 일반 스크롤 등장 효과. 섹션별 거리·속도·시작점은 호출부에서 지정한다.
 // 폼이나 링크에는 opacity를 사용해 화면 밖에서도 키보드 접근을 유지한다.
 function revealOnScroll(targets, {
@@ -66,179 +53,259 @@ function bindSectionLinks(links, findTarget) {
     });
 }
 
-// 02. 첫 화면: 이미지 축소 → PC 프레임 → 소개 영상
+// 02. 첫 화면: 큰 그림 → PC, 100vh 소개, 기기 선택과 회전
 // ---------------------------------------------------------------------------
-const FRAME_ASPECT = 1185 / 913;
-const HOLE = {
-    left: 0.0489451476793249,
-    top: 0.060240963855421686,
-    width: 0.9037974683544304,
-    height: 0.6374589266155531,
-};
-const BLEED = 0.004;
-
-const INTRO_SCREENS = 2.4;
-
-const screen = document.querySelector("#screen");
-const screenTrack = document.querySelector("#screenTrack");
-const screenVideo = document.querySelector("#screenVideo");
-const frame = document.querySelector("#frame");
-const story = document.querySelector("#story");
-const storyMedia = document.querySelector(".story__media");
-const copySpacer = document.querySelector("#copySpacer");
-const copyNext = document.querySelector("#copyNext");
-const hint = document.querySelector("#hint");
-let videoOn = false;
-
-let introPx = 1;
-
-function fitFrame(maxWidth, maxHeight) {
-    let width = maxWidth;
-    let height = width / FRAME_ASPECT;
-    if (height > maxHeight) {
-        height = maxHeight;
-        width = height * FRAME_ASPECT;
-    }
-    return { width, height };
-}
-
-function holeRect(frameRect) {
-    return {
-        left: frameRect.left + frameRect.width * (HOLE.left - BLEED),
-        top: frameRect.top + frameRect.height * (HOLE.top - BLEED),
-        width: frameRect.width * (HOLE.width + BLEED * 2),
-        height: frameRect.height * (HOLE.height + BLEED * 2),
-    };
-}
-
-// 프레임과 영상 영역은 원본 이미지의 비율(HOLE)을 기준으로 계산한다.
-function metrics() {
-    const vw = document.documentElement.clientWidth;
-    const vh = window.innerHeight;
-    const narrow = vw < 800;
-    const contentWidth = story.clientWidth || vw;
-    const column = narrow ? contentWidth : (storyMedia.clientWidth || contentWidth * 0.55);
-
-    const landSize = fitFrame(Math.min(contentWidth * 0.9, 1560), vh * 0.92);
-    const land = {
-        left: (contentWidth - landSize.width) / 2,
-        top: (vh - landSize.height) / 2,
-        width: landSize.width,
-        height: landSize.height,
-    };
-
-    const endSize = fitFrame(Math.min(column * 0.96, 1280), vh * 0.9);
-    const end = {
-        left: (column - endSize.width) / 2,
-        top: (vh - endSize.height) / 2,
-        width: endSize.width,
-        height: endSize.height,
-    };
-
-    return {
-        land,
-        end,
-        heroStart: { left: -story.getBoundingClientRect().left, top: 0, width: vw, height: vh },
-        heroLand: holeRect(land),
-        heroEnd: holeRect(end),
-    };
-}
-
-function measure() {
-    const narrow = document.documentElement.clientWidth < 800;
-    introPx = window.innerHeight * (narrow ? 1.2 : INTRO_SCREENS);
-    copySpacer.style.height = narrow ? "0px" : `${introPx}px`;
-}
-
-// 구간에 들어오거나 나갈 때만 영상 재생 상태를 바꾼다.
-function syncVideo(slide) {
-    if (!screenVideo) return;
-    const shouldPlay = slide >= 1.02;
-    if (shouldPlay === videoOn) {
-        if (!shouldPlay && !screenVideo.paused) screenVideo.pause();
-        return;
-    }
-    videoOn = shouldPlay;
-    if (shouldPlay) {
-        const play = screenVideo.play();
-        if (play) play.catch(() => {});
-        return;
-    }
-    screenVideo.pause();
-}
-
-function render(introP, slide) {
-    const m = metrics();
-    const shrinkT = clamp(introP / 0.48, 0, 1);
-    const moveT = clamp((introP - 0.42) / 0.28, 0, 1);
-    const frameOpacity = clamp((introP - 0.36) / 0.2, 0, 1);
-
-    const heroRect = introP <= 0.42
-        ? lerpRect(m.heroStart, m.heroLand, shrinkT)
-        : lerpRect(m.heroLand, m.heroEnd, moveT);
-    const frameRect = lerpRect(m.land, m.end, moveT);
-
-    gsap.set(screen, {
-        left: heroRect.left,
-        top: heroRect.top,
-        width: heroRect.width,
-        height: heroRect.height,
-        borderRadius: (1 - frameOpacity) * 20 * Math.min(shrinkT * 1.2, 1),
-    });
-    gsap.set(screenTrack, { y: -slide * heroRect.height });
-    syncVideo(slide);
-
-    gsap.set(frame, {
-        left: frameRect.left,
-        top: frameRect.top,
-        width: frameRect.width,
-        height: frameRect.height,
-        opacity: frameOpacity,
-    });
-
-    gsap.set(hint, { opacity: 1 - clamp(introP / 0.12, 0, 1) });
-}
-
-function swapProgress() {
-    const start = introPx * 0.78;
-    return rangeProgress(start, window.innerHeight * 0.22);
-}
-
-function videoProgress() {
-    if (!copyNext) return 0;
-    const vh = window.innerHeight;
-    const top = copyNext.getBoundingClientRect().top + window.scrollY;
-    return rangeProgress(top - vh * 0.48, vh * 0.22);
-}
-
-function renderFromScroll() {
-    render(clamp(window.scrollY / introPx, 0, 1), swapProgress() + videoProgress());
-}
-
 function initHero() {
-    if (reduceMotion) {
-        copySpacer.style.height = "0px";
-        render(1, 2);
-    } else {
-        measure();
+    const section = document.querySelector("#story");
+    if (!section) return;
+    const stage = section.querySelector(".preview-stage");
+    const device = section.querySelector("#devicePreview");
+    const body = device.querySelector(".preview-device__body");
+    const hardware = device.querySelector(".preview-device__hardware");
+    const content = device.querySelector(".preview-device__content");
+    const buttons = [...section.querySelectorAll("[data-preview-device]")];
+    const rotate = section.querySelector("#previewRotate");
+    const mobileNotice = section.querySelector("#previewMobileNotice");
+    const mobilePage = section.querySelector(".preview-mobile-home");
+    const status = section.querySelector("#previewStatus");
+    const video = section.querySelector("#screenVideo");
+    const play = section.querySelector(".preview-play");
+    const close = section.querySelector(".preview-close");
+    const opening = section.querySelector(".story__opening");
+    const openingScene = opening.querySelector(".opening-scene");
+    const monitorScene = opening.querySelector(".opening-monitor-scene");
+    const compactLayout = window.matchMedia("(max-width: 1199px), (hover: none) and (pointer: coarse)");
+    const spacer = section.querySelector(".story__spacer");
+    const preview = section.querySelector(".story__preview");
+    const controls = section.querySelector(".preview-controls");
+    const footer = section.querySelector(".preview-footer");
+    const copyInner = section.querySelector(".story__copy-inner");
+    const names = { desktop: "PC", tablet: "태블릿", mobile: "모바일" };
+    // 태블릿의 선택 방향은 유지하고, 모바일은 세로 방향으로만 제공한다.
+    const orientations = { desktop: "landscape", tablet: "landscape", mobile: "portrait" };
+    let selected = "desktop";
+    const openingState = { progress: reduceMotion ? 1 : 0 };
+    let openingGeometry;
+    let openingActive = !reduceMotion;
+    // 세로 원본의 비율을 고정한 채 회전한다. 휴대폰 크기는 SVG viewBox와 같다.
+    const models = {
+        desktop: { width: 960, height: (960 - 26) / 1.6 + 40 },
+        tablet: { width: 840, height: 1100 },
+        mobile: { width: 749, height: 1506 }
+    };
+    const motion = { ...models.desktop, angle: 0, contentAngle: 0 };
+    let deviceTransition;
 
-        ScrollTrigger.create({
-            trigger: story,
-            start: "top top",
-            end: "bottom bottom",
-            scrub: true,
-            onRefresh: renderFromScroll,
-            onUpdate: renderFromScroll,
-        });
-
-        ScrollTrigger.addEventListener("refreshInit", measure);
-        window.addEventListener("load", () => {
-            measure();
-            ScrollTrigger.refresh();
-        });
-
-        renderFromScroll();
+    function measureOpening() {
+        const origin = preview.getBoundingClientRect();
+        const screen = device.querySelector(".preview-device__screen").getBoundingClientRect();
+        openingGeometry = {
+            full: { left: -origin.left, top: 0, width: document.documentElement.clientWidth, height: window.innerHeight },
+            target: { left: screen.left - origin.left, top: screen.top - origin.top, width: screen.width, height: screen.height }
+        };
     }
+
+    function paintOpening() {
+        if (!openingGeometry) return;
+        const p = openingState.progress;
+        const active = p < 0.99;
+        if (active && (!openingActive || selected !== "desktop")) {
+            selected = "desktop";
+            closeVideo();
+            renderDevice({ instant: true });
+        }
+        openingActive = active;
+        const between = (start, end) => {
+            const t = clamp((p - start) / (end - start), 0, 1);
+            return t * t * (3 - 2 * t);
+        };
+        // 축소 → 화면 안에서 잠시 유지 → 소개 문구 순서로 진행한다.
+        const shrink = between(0.06, 0.76);
+        const reveal = between(0.86, 1);
+        const { full, target } = openingGeometry;
+        const width = lerp(full.width, target.width, shrink);
+        const height = lerp(full.height, target.height, shrink);
+        gsap.set(opening, {
+            autoRound: false,
+            position: "absolute",
+            right: "auto",
+            bottom: "auto",
+            left: lerp(full.left, target.left, shrink),
+            top: lerp(full.top, target.top, shrink),
+            width,
+            height,
+            borderRadius: shrink * 5,
+            autoAlpha: 1 - between(0.92, 1)
+        });
+        // 비율이 다른 모니터로 들어갈 때도 제목과 캐릭터가 따로 재배치되지 않는다.
+        gsap.set(openingScene, {
+            width: full.width,
+            height: full.height,
+            xPercent: -50,
+            yPercent: -50,
+            scale: Math.max(width / full.width, height / full.height),
+            autoAlpha: compactLayout.matches ? 1 - between(0.06, 0.3) : 1
+        });
+        // 작은 화면에서는 글자 없는 장면으로 전환하고 세 캐릭터를 모니터 안에 모두 맞춘다.
+        gsap.set(monitorScene, { autoAlpha: compactLayout.matches ? between(0.1, 0.34) : 0 });
+        gsap.set(device, { autoAlpha: between(0.35, 0.76) });
+        // 모니터에 정확히 맞춰진 뒤에만 본문과 하단 안내를 드러낸다. 역스크롤도 같은 순서를 따른다.
+        gsap.set(copyInner, { autoAlpha: reveal, y: (1 - reveal) * 24 });
+        gsap.set([controls, footer], { autoAlpha: reveal });
+        controls.inert = active;
+        footer.inert = active;
+        device.inert = active;
+    }
+
+    const closeVideo = (restoreFocus = false) => {
+        video.pause();
+        video.hidden = selected !== "tablet";
+        close.hidden = true;
+        play.hidden = selected !== "desktop";
+        if (restoreFocus && !play.hidden) play.focus({ preventScroll: true });
+    };
+    const openVideo = (focus = false) => {
+        if (selected === "mobile") return;
+        video.hidden = false;
+        play.hidden = true;
+        close.hidden = selected !== "desktop";
+        if (focus) video.focus({ preventScroll: true });
+        video.play()?.catch(() => {});
+    };
+    function paintHardware() {
+        const desktop = selected === "desktop";
+        const mobile = selected === "mobile";
+        const angle = motion.angle * Math.PI / 180;
+        const contentAngle = motion.contentAngle * Math.PI / 180;
+        const cos = Math.abs(Math.cos(angle));
+        const sin = Math.abs(Math.sin(angle));
+        const outerHeight = motion.height + (desktop ? 45 : 0);
+        const boundsWidth = motion.width * cos + outerHeight * sin;
+        const boundsHeight = motion.width * sin + outerHeight * cos;
+        // 대각선으로 도는 중에도 잘리지 않도록 실제 회전 경계 안에서 크기를 맞춘다.
+        const scale = Math.min(stage.clientWidth * 0.95 / boundsWidth, stage.clientHeight * 0.95 / boundsHeight);
+        // CSS의 PC 12px·태블릿 22px 베젤과 1px 테두리를 반영한다.
+        const horizontalBorder = desktop ? 26 : 46;
+        const verticalBorder = desktop ? 40 : 46;
+        const screenWidth = mobile ? motion.width * 0.896 : motion.width - horizontalBorder;
+        const screenHeight = mobile ? motion.height * 0.9585 : motion.height - verticalBorder;
+        const contentCos = Math.abs(Math.cos(contentAngle));
+        const contentSin = Math.abs(Math.sin(contentAngle));
+        const logicalWidth = screenWidth * contentCos + screenHeight * contentSin;
+        const logicalHeight = screenWidth * contentSin + screenHeight * contentCos;
+
+        gsap.set(device, { autoRound: false, width: boundsWidth * scale, height: boundsHeight * scale, rotation: 0 });
+        gsap.set(hardware, { autoRound: false, width: motion.width, height: outerHeight, xPercent: -50, yPercent: -50, rotation: motion.angle, scale });
+        gsap.set(body, { autoRound: false, height: motion.height });
+        // 화면은 기기보다 조금 늦게 따라 돌고, 끝에서는 새 방향에 똑바로 정렬된다.
+        // 역배율을 적용해 콘텐츠 글자와 컨테이너 쿼리는 화면에 보이는 크기를 기준으로 계산한다.
+        gsap.set(content, {
+            autoRound: false,
+            width: logicalWidth * scale,
+            height: logicalHeight * scale,
+            xPercent: -50,
+            yPercent: -50,
+            rotation: -motion.contentAngle,
+            scale: 1 / scale,
+            "--preview-safe-top": (mobile ? 20 * contentCos : 0) + "px"
+        });
+    }
+
+    const renderDevice = ({ instant = false, rotating = false } = {}) => {
+        const orientation = selected === "mobile" ? "portrait" : orientations[selected];
+        const desktop = selected === "desktop";
+        const portrait = orientation === "portrait";
+        const angle = desktop || portrait ? 0 : -90;
+        const model = models[selected];
+        const label = names[selected] + (desktop ? "" : portrait ? " · 세로 모드" : " · 가로 모드");
+        device.dataset.device = selected;
+        device.dataset.orientation = orientation;
+        device.setAttribute("aria-label", label + "로 보는 리틀팍스");
+        buttons.forEach(button => button.setAttribute("aria-pressed", String(button.dataset.previewDevice === selected)));
+        rotate.hidden = selected !== "tablet";
+        mobileNotice.hidden = selected !== "mobile";
+        if (selected === "mobile") device.setAttribute("aria-describedby", "previewMobileNotice previewStatus");
+        else device.removeAttribute("aria-describedby");
+        rotate.querySelector("span").textContent = portrait ? "가로로 회전" : "세로로 회전";
+        rotate.setAttribute("aria-label", names[selected] + " 화면을 " + (portrait ? "가로" : "세로") + "로 회전");
+        const caption = selected === "mobile" ? "화면 안에서 위아래로 스크롤해 보세요." : label;
+        status.classList.toggle("is-scroll-guide", selected === "mobile");
+        if (status.textContent !== caption) status.textContent = caption;
+
+        // 각도나 크기를 강제로 초기화하지 않는다. 연속 클릭도 현재 자세에서 이어 간다.
+        deviceTransition?.kill();
+        if (instant || reduceMotion) {
+            Object.assign(motion, model, { angle, contentAngle: angle });
+            paintHardware();
+            measureOpening();
+            return;
+        }
+        const duration = rotating ? 0.95 : 0.65;
+        const delay = rotating ? 0.12 : 0.04;
+        deviceTransition = gsap.timeline({
+            onUpdate: paintHardware,
+            onComplete: () => { paintHardware(); measureOpening(); }
+        });
+        deviceTransition.to(motion, { ...model, angle, duration, ease: "power2.inOut" }, 0);
+        deviceTransition.to(motion, { contentAngle: angle, duration: duration - delay, ease: "power2.inOut" }, delay);
+    };
+    buttons.forEach(button => {
+        button.addEventListener("click", () => {
+            if (selected === button.dataset.previewDevice) return;
+            selected = button.dataset.previewDevice;
+            if (selected === "mobile") device.classList.remove("has-mobile-scrolled");
+            closeVideo();
+            renderDevice();
+            // 태블릿의 기본 미리보기는 재생 중인 동화다. 버튼의 키보드 초점은 유지한다.
+            if (selected === "tablet") openVideo();
+        });
+    });
+    rotate.addEventListener("click", () => {
+        if (selected !== "tablet") return;
+        orientations[selected] = orientations[selected] === "portrait" ? "landscape" : "portrait";
+        renderDevice({ rotating: true });
+    });
+    // 처음 스크롤하면 화면 안쪽의 안내는 숨기고, 아래 안내 문구는 남겨 둔다.
+    mobilePage.addEventListener("scroll", () => {
+        if (selected === "mobile" && mobilePage.scrollTop > 8) device.classList.add("has-mobile-scrolled");
+    }, { passive: true });
+    play.addEventListener("click", () => openVideo(true));
+    close.addEventListener("click", () => {
+        if (selected === "desktop") closeVideo(true);
+    });
+    device.addEventListener("keydown", event => {
+        if (event.key === "Escape" && selected === "desktop" && !video.hidden) closeVideo(true);
+    });
+    // 프레임을 회전해도 글자와 영상은 똑바로 유지하고 콘텐츠 배치만 바뀐다.
+    renderDevice({ instant: true });
+    paintOpening();
+    const resize = new ResizeObserver(() => {
+        renderDevice({ instant: true });
+        paintOpening();
+    });
+    resize.observe(stage);
+    if (!reduceMotion) {
+        gsap.to(openingState, {
+            progress: 1,
+            ease: "none",
+            onUpdate: paintOpening,
+            scrollTrigger: {
+                id: "hero-opening",
+                trigger: spacer,
+                start: "top top",
+                end: "bottom top",
+                scrub: 0.35,
+                onRefresh: () => {
+                    renderDevice({ instant: true });
+                    paintOpening();
+                }
+            }
+        });
+    }
+    new IntersectionObserver(entries => {
+        if (!entries[0].isIntersecting) closeVideo();
+        else if (selected === "tablet" && !openingActive) openVideo();
+    }).observe(section);
 }
 
 // 03. 교육 철학과 회원 인터뷰
@@ -248,9 +315,12 @@ function initPrinciplesIntro() {
     const section = document.querySelector("#principles");
     const sticky = document.querySelector(".principles__sticky");
     const visual = document.querySelector(".principles__visual");
+    const backdrop = section?.querySelector(".principles__backdrop");
     const title = document.querySelector(".principles__title");
     const points = document.querySelector(".principles__points");
-    if (!section || !sticky || !visual || !title || !points || reduceMotion) return;
+    if (!section || !sticky || !visual || !backdrop || !title || !points || reduceMotion) return;
+    // 작은 화면에서는 큰 세로형 비주얼을 자연스럽게 읽도록 화면 고정과 축소를 생략한다.
+    if (window.matchMedia("(max-width: 1199px), (hover: none) and (pointer: coarse)").matches) return;
 
     const smooth = (value) => value * value * (3 - 2 * value);
 
@@ -265,6 +335,24 @@ function initPrinciplesIntro() {
         const reveal = smooth(clamp((progress - 0.55) / 0.4, 0, 1));
         const scale = lerp(maxScale(), 1, shrink);
         gsap.set(visual, { scale, transformOrigin: "50% 50%" });
+        // 배경은 섹션 시작점에서 100vw × 100vh를 채우고, 그래픽의 원래 경계로 돌아온다.
+        // 부모의 축소 배율을 보정해 내부 그림은 늘이지 않고 배경 높이만 따로 조절한다.
+        const visualBounds = visual.getBoundingClientRect();
+        const centerY = visualBounds.top - section.getBoundingClientRect().top + visualBounds.height / 2;
+        gsap.set(backdrop, {
+            autoRound: false,
+            left: "50%",
+            top: "50%",
+            right: "auto",
+            bottom: "auto",
+            width: "100%",
+            height: lerp(window.innerHeight / scale, visualBounds.height / scale, shrink),
+            xPercent: -50,
+            yPercent: -50,
+            y: (window.innerHeight / 2 - centerY) / scale * (1 - shrink),
+            borderRadius: visual.offsetWidth * 0.022 * shrink,
+            borderColor: `rgba(228, 236, 242, ${shrink})`
+        });
         gsap.set(title, {
             opacity: reveal,
             y: (1 - reveal) * -28,
@@ -295,24 +383,24 @@ function initPrinciplesIntro() {
         },
     });
 
-    if (!visual.complete) {
-        visual.addEventListener("load", () => ScrollTrigger.refresh(), { once: true });
-    }
+    // 그래픽 높이는 CSS의 고정 비율로 확보하므로 내부 이미지 로딩과 관계없이 측정할 수 있다.
 }
 
 // 화면 폭에 맞춰 카드 간격과 순환 배치를 계산한다.
 function initInterviews() {
+    const compactLayout = window.matchMedia("(max-width: 1199px), (hover: none) and (pointer: coarse)");
     document.querySelectorAll(".interview").forEach((root) => {
         const cards = [...root.querySelectorAll(".interview__card")];
         const prev = root.querySelector(".interview__nav--prev");
         const next = root.querySelector(".interview__nav--next");
+        const stage = root.querySelector(".interview__stage");
         if (!cards.length || !prev || !next) return;
         let index = cards.length <= 4 ? 0 : Math.floor((cards.length - 1) / 2);
 
         function paint() {
             const gap = 32;
             const fit = (root.clientWidth - 88 - gap * (cards.length - 1)) / cards.length;
-            const spread = cards.length <= 4 && fit >= 260;
+            const spread = !compactLayout.matches && cards.length <= 4 && fit >= 260;
             if (spread) {
                 const width = Math.min(460, fit);
                 const step = width + gap;
@@ -329,10 +417,18 @@ function initInterviews() {
                 });
                 return;
             }
+            // 넓은 화면에서 나란히 배치하며 지정한 크기를 지워 반응형 카드 폭으로 돌아간다.
+            cards.forEach(card => {
+                card.style.width = "";
+                card.style.marginLeft = "";
+            });
             const cardWidth = cards[0].offsetWidth;
-            const step = cardWidth + 28;
+            const compact = compactLayout.matches;
+            const step = compact
+                ? Math.min(cardWidth * 0.62, Math.max(0, (stage.clientWidth - cardWidth * 1.04) / 2))
+                : cardWidth + 28;
             const room = root.clientWidth / 2 - cardWidth / 2 - 64;
-            const limit = Math.max(0, Math.min(2, Math.floor(room / step)));
+            const limit = compact ? 1 : Math.max(0, Math.min(2, Math.floor(room / step)));
             cards.forEach((card, i) => {
                 let offset = i - index;
                 if (offset > cards.length / 2) offset -= cards.length;
@@ -340,9 +436,9 @@ function initInterviews() {
                 const far = Math.abs(offset) > limit;
                 const active = offset === 0;
                 card.classList.toggle("is-active", active);
-                card.style.transform = `translateX(${offset * step}px) scale(${active ? 1.04 : 0.96})`;
+                card.style.transform = `translateX(${offset * step}px) translateY(${compact && !active ? 14 : 0}px) scale(${active ? 1.04 : compact ? 0.9 : 0.96})`;
                 card.style.zIndex = String(5 - Math.abs(offset));
-                card.style.opacity = far ? "0" : "1";
+                card.style.opacity = far ? "0" : compact && !active ? "0.82" : "1";
                 card.style.visibility = far ? "hidden" : "visible";
             });
         }
@@ -368,11 +464,24 @@ function initInterviews() {
 }
 
 function initPrinciplesToggles() {
-    document.querySelectorAll(".principles__toggle").forEach((button) => {
-        button.addEventListener("click", () => {
-            const item = button.closest("li");
-            const open = item.classList.toggle("is-open");
-            button.setAttribute("aria-expanded", String(open));
+    const entries = [...document.querySelectorAll(".principles__toggle")].map(button => {
+        const item = button.closest("li");
+        return { button, item, panel: item.querySelector(".principles__panel") };
+    });
+    let refreshTimer;
+    const setOpen = ({ button, item, panel }, open) => {
+        item.classList.toggle("is-open", open);
+        button.setAttribute("aria-expanded", String(open));
+        panel.setAttribute("aria-hidden", String(!open));
+        panel.inert = !open;
+        clearTimeout(refreshTimer);
+        refreshTimer = setTimeout(() => ScrollTrigger.refresh(), 300);
+    };
+    entries.forEach((entry, index) => {
+        setOpen(entry, index === 0);
+        entry.button.addEventListener("click", () => {
+            const open = !entry.item.classList.contains("is-open");
+            entries.forEach(other => setOpen(other, other === entry && open));
         });
     });
 }
@@ -422,13 +531,22 @@ function initStories() {
     const storiesLevels = stories.querySelector(".stories-levels");
     const storiesSegs = [...stories.querySelectorAll(".stories-seg")];
     const storiesTopics = stories.querySelector(".stories-topics");
+    const compactTopics = window.matchMedia("(max-width: 1199px), (hover: none) and (pointer: coarse)").matches;
     const storiesSlotRoot = storiesTopics.querySelector(".stories-topics-slots");
-    const STORIES_SLOT_COUNT = 5;
+    const STORIES_SLOT_COUNT = compactTopics ? (window.innerWidth < 600 ? 2 : 3) : 5;
     storiesSlotRoot.replaceChildren(...Array.from({ length: STORIES_SLOT_COUNT }, () => {
         const slot = document.createElement("div");
         slot.className = "stories-topics-slot";
         const frame = document.createElement("div");
         frame.className = "stories-slot-frame";
+        if (compactTopics) {
+            const cover = document.createElement("img");
+            cover.className = "stories-topic-cover";
+            cover.alt = "";
+            cover.width = 184;
+            cover.height = 123;
+            frame.append(cover);
+        }
         const label = document.createElement("p");
         label.className = "stories-in";
         slot.append(frame, label);
@@ -439,6 +557,7 @@ function initStories() {
     const storiesTopicCount = storiesTopics.querySelector(".stories-topics-count b");
     const storiesTopicDesc = storiesTopics.querySelector(".stories-topics-desc");
     const storiesTopicLabels = [...storiesTopics.querySelectorAll(".stories-topics-slot p")];
+    const storiesTopicCovers = [...storiesTopics.querySelectorAll(".stories-topic-cover")];
     const storiesTopicReveals = [...storiesTopics.querySelectorAll(".stories-in")];
     let storiesThumbs = [];
     let storiesCast = [];
@@ -505,7 +624,9 @@ function initStories() {
         const vw = window.innerWidth;
         const vh = window.innerHeight;
         const gap = Math.max(8, vw * .006);
-        const baseWidth = vw * .118;
+        const compact = window.matchMedia("(max-width: 1199px), (hover: none) and (pointer: coarse)").matches;
+        // 주변을 채우는 곡면 배치는 유지하고, 작은 화면의 썸네일만 약 1.5배 키운다.
+        const baseWidth = vw * (compact ? .18 : .118);
         const growth = .085;
 
         const columns = [{ col: 0, x: 0, w: baseWidth }];
@@ -585,8 +706,8 @@ function initStories() {
     function storiesChartCoverThumbs() {
         const vw = window.innerWidth;
         const vh = window.innerHeight;
-        const halfW = Math.min(vw * .72, 1180) / 2 + vw * .04;
-        const halfH = vh * .28;
+        const halfW = (storiesChart.offsetWidth || Math.min(vw * .72, 1180)) / 2 + vw * .04;
+        const halfH = Math.max(vh * .28, storiesChart.offsetHeight / 2 + vh * .04);
         return storiesThumbs.filter(thumb => {
             if (thumb.dataset.inner === "1") return true;
             const x = Math.abs(Number(thumb.dataset.x));
@@ -597,7 +718,7 @@ function initStories() {
 
     function storiesChartPassThumbs(chartY) {
         const vw = window.innerWidth;
-        const halfW = Math.min(vw * .72, 1180) / 2 + vw * .03;
+        const halfW = (storiesChart.offsetWidth || Math.min(vw * .72, 1180)) / 2 + vw * .03;
         const halfH = (storiesChart.offsetHeight || window.innerHeight * .34) / 2 + window.innerHeight * .05;
         return storiesThumbs.filter(thumb => {
             const dx = Math.abs(Number(thumb.dataset.x));
@@ -688,7 +809,7 @@ function initStories() {
         const ready = topicsT > 0.98;
         storiesTopics.classList.toggle("is-ready", ready);
         storiesTopics.setAttribute("aria-hidden", ready ? "false" : "true");
-        const slots = topicsT > 0.001 ? storiesEnsureCast() : [];
+        const slots = topicsT > 0.001 && !compactTopics ? storiesEnsureCast() : [];
         // 등장·퇴장 중에는 주제 슬롯에서 쓰는 썸네일을 해제하지 않는다.
         if (topicsT <= 0.001 && !switching) storiesReleaseCast();
         if (!thumbs) return;
@@ -759,7 +880,7 @@ function initStories() {
 
     function resetStories() {
         storiesGalleryVisible = false;
-        storiesCast = [];
+        storiesReleaseCast();
         layoutStoriesScreen();
         gsap.killTweensOf([storiesCopy, storiesHint, storiesChart, storiesLevels, storiesTopics, ...storiesTopicReveals, ...storiesThumbs]);
         gsap.set(storiesCopy, { y: 0, scale: 1, opacity: 1 });
@@ -1105,11 +1226,14 @@ function initStories() {
         storiesTopicLabels.forEach((label, labelIndex) => {
             label.textContent = visible[labelIndex].title;
         });
+        storiesTopicCovers.forEach((cover, coverIndex) => {
+            cover.src = visible[coverIndex].src;
+        });
         if (!storiesCast.length) return;
         storiesCast.forEach((thumb, thumbIndex) => {
             thumb.src = visible[thumbIndex].src;
         });
-        if (animate) gsap.fromTo(storiesCast, { opacity: .2 }, { opacity: 1, duration: .35, overwrite: "auto" });
+        if (animate && !compactTopics) gsap.fromTo(storiesCast, { opacity: .2 }, { opacity: 1, duration: .35, overwrite: "auto" });
     }
 
     function setStoriesTopic(index) {
@@ -2361,15 +2485,16 @@ function initAwardsIntro(section) {
             invalidateOnRefresh: true
         }
     });
-    timeline.fromTo(reelState, { frame: 0 }, { frame: 24, duration: 0.58, ease: "none", onUpdate: renderReels }, 0);
+    timeline.fromTo(reelState, { frame: 0 }, { frame: 24, duration: 0.82, ease: "none", onUpdate: renderReels }, 0);
     timeline.fromTo(copy, { opacity: 0.65, scale: 1.22 }, {
         opacity: 1,
         scale: 1,
         duration: 0.24,
         ease: "power2.out"
     }, 0);
-    timeline.to(copy, { opacity: 0, scale: 1.12, duration: 0.18, ease: "power2.inOut" }, 0.34);
-    timeline.fromTo(stage, { opacity: 1 }, { opacity: 0, duration: 0.24, ease: "none" }, 0.76);
+    // 릴이 끝날 때까지 문구를 유지하고, 마지막 페이드 직후 본문으로 이어진다.
+    timeline.to(copy, { opacity: 0, scale: 1.12, duration: 0.18, ease: "power2.inOut" }, 0.82);
+    timeline.fromTo(stage, { opacity: 1 }, { opacity: 0, duration: 0.18, ease: "none" }, 0.82);
 }
 
 function initAwards() {
@@ -2459,7 +2584,7 @@ function initAwards() {
         duration: 0.9,
         stagger: 0.12,
         ease: "power3.out",
-        scrollTrigger: { trigger: section.querySelector(".awards-header"), start: "top 85%", toggleActions: "play none none reverse" }
+        scrollTrigger: { trigger: section.querySelector(".awards-header"), start: "top bottom", toggleActions: "play none none reverse" }
     });
 
     // 사진은 스크롤 위치에 맞춰 천천히 정렬한다. 바깥 버튼은 고정해 좌표와 키보드 초점을 유지한다.
