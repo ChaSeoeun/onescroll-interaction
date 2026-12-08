@@ -800,7 +800,7 @@ function initStories() {
     }
 
     // 구간별 시작·끝: storiesChartT / storiesLevelsT / storiesTopicsT
-    function paintStoriesPanels(chartT, levelsT, topicsT = 0, thumbs = true) {
+    function paintStoriesPanels(chartT, levelsT, topicsT = 0, thumbs = true, exiting = false) {
         const shift = stories.clientHeight || window.innerHeight;
         const travel = chartT + levelsT + topicsT;
         const chartY = (1 - travel) * shift;
@@ -835,7 +835,11 @@ function initStories() {
             visibility: topicsT > 0.001 ? "visible" : "hidden"
         });
         gsap.set(storiesTopicReveals, { opacity: 1, y: 0 });
-        const ready = topicsT > 0.98;
+        const ready = topicsT > 0.98 && !exiting;
+        // 다른 장면으로 이동한 뒤에도 내부 스크롤이 남아 제목을 잘라내지 않게 한다.
+        if (compactTopics && (!ready || !storiesTopics.classList.contains("is-ready"))) {
+            storiesTopics.scrollTop = 0;
+        }
         storiesTopics.classList.toggle("is-ready", ready);
         storiesTopics.setAttribute("aria-hidden", ready ? "false" : "true");
         const slots = topicsT > 0.001 && !compactTopics ? storiesEnsureCast() : [];
@@ -921,6 +925,7 @@ function initStories() {
         storiesLevels.style.zIndex = "";
         storiesSlotCache = null;
         storiesTopics.classList.remove("is-ready");
+        storiesTopics.scrollTop = 0;
         storiesTopics.setAttribute("aria-hidden", "true");
         setStoriesTopic(0);
         setStoriesChart(0);
@@ -1426,7 +1431,7 @@ function initStories() {
         }
         storiesFollow();
         if (storiesGalleryArmed && (storiesGalleryVisible || switching)) {
-            paintStoriesPanels(storiesChartT(storiesProgress), storiesLevelsT(storiesProgress), storiesTopicsT(storiesProgress), !switching);
+            paintStoriesPanels(storiesChartT(storiesProgress), storiesLevelsT(storiesProgress), storiesTopicsT(storiesProgress), !switching, split.exit > 0);
         }
         paintStoriesExit(split.exit);
         placeScrollDotFromExit(split.exit);
@@ -1439,6 +1444,7 @@ function initStories() {
             start: "top top",
             end: "bottom bottom",
             onLeaveBack: disarmStoriesGallery,
+            onRefresh: syncStoriesScroll,
             onUpdate: syncStoriesScroll
         });
         if (storiesTrigger.isActive) syncStoriesScroll(storiesTrigger);

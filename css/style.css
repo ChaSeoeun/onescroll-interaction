@@ -2284,8 +2284,12 @@ img {
         gap: 24px;
         padding-inline: 20px;
         overflow-x: hidden;
-        overflow-y: auto;
+        overflow-y: hidden;
         background: #fff;
+    }
+
+    .stories-topics.is-ready {
+        overflow-y: auto;
     }
 
     .stories-topics-head,
@@ -2482,10 +2486,6 @@ img {
     width: min(860px, 84vw);
     height: auto;
     overflow: visible;
-}
-
-.scroll-draw image {
-    filter: invert(1);
 }
 
 .scroll-draw__stem {
