@@ -1652,7 +1652,7 @@ function drawEndScroll() {
 
 function hideScrollExit() {
     if (scrollExitPath) scrollExitPath.style.opacity = "0";
-    if (scrollDot && scrollDrawProgress >= 0.995) {
+    if (scrollDot && scrollDrawProgress >= 1) {
         gsap.set(scrollDot, { opacity: 0, scale: 1 });
         setScrollDotRadius();
     }
@@ -1662,7 +1662,7 @@ function hideScrollExit() {
 function paintScrollExit() {
     if (!scrollExitPath || !scrollDrawPath || !scrollOpen || reduceMotion) return;
     const openRect = scrollOpen.getBoundingClientRect();
-    if (scrollDrawProgress < 0.995 || openRect.bottom < 0) {
+    if (scrollDrawProgress < 1 || openRect.bottom < 0) {
         hideScrollExit();
         return;
     }
@@ -1731,9 +1731,14 @@ function paintScrollExit() {
 
 function setDrawOffset(path, offset) {
     if (!path) return;
-    if (path.getAttribute("stroke-dashoffset") === offset) return;
-    path.style.strokeDashoffset = offset;
-    path.setAttribute("stroke-dashoffset", offset);
+    const remaining = clamp(Number(offset), 0, 1);
+    const visibility = remaining >= 1 ? "hidden" : "visible";
+    if (path.style.visibility !== visibility) path.style.visibility = visibility;
+    const { noteLen, lpLen } = scrollDrawLengths();
+    const distance = String(remaining * (path === scrollDrawPath ? noteLen : lpLen));
+    if (path.getAttribute("stroke-dashoffset") === distance) return;
+    path.style.strokeDashoffset = distance;
+    path.setAttribute("stroke-dashoffset", distance);
 }
 
 // 모바일 관성 스크롤에서도 선과 점은 같은 SVG 좌표와 변환을 공유한다.
@@ -1836,8 +1841,11 @@ function initMobileScrollDraw() {
         const arrive = pageEnd + drop;
         const drawT = clamp((scroll - g.drawEnd) / drawScroll, 0, 1);
         const straightT = clamp((scroll - g.drawEnd - drawScroll) / Math.max(1, available - drawScroll), 0, 1);
-        const exitTip = drawT < 1 ? lerp(pageEnd, arrive, drawT) : lerp(arrive, g.openTop + visibleHeight / 2, straightT);
         const bloom = progress === 1 && scroll >= g.openTop && scroll < g.openTop + g.openHeight && straightT === 1;
+        // 확대 원은 화면에 고정되므로 선 끝도 매 프레임 같은 화면 좌표까지 이어 준다.
+        const exitTip = bloom
+            ? scroll + visibleHeight / 2
+            : drawT < 1 ? lerp(pageEnd, arrive, drawT) : lerp(arrive, g.openTop + visibleHeight / 2, straightT);
         const bloomT = clamp((scroll - g.openTop) / Math.max(1, g.openHeight - visibleHeight), 0, 1);
         // LP의 마지막 세로선부터 점까지 한 경로로 이어 같은 방식으로 렌더링한다.
         if (progress === 1) {
@@ -1909,6 +1917,13 @@ function initMobileScrollDraw() {
 function initScrollDraw() {
     if (!scrollDrawSvg || !scrollDrawPath) return;
     if (scrollDot) document.body.appendChild(scrollDot);
+    const lengths = scrollDrawLengths();
+    [scrollDrawPath, scrollLpPath].forEach(path => {
+        if (!path) return;
+        // 실제 길이의 단일 대시를 사용해 경로 중간에 다음 대시가 미리 보이지 않게 한다.
+        const length = path === scrollDrawPath ? lengths.noteLen : lengths.lpLen;
+        path.setAttribute("stroke-dasharray", `${length} ${length}`);
+    });
     const paintDraw = (progress) => {
         scrollDrawProgress = progress;
         const { noteLen, total } = scrollDrawLengths();
