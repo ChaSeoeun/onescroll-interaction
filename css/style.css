@@ -34,6 +34,157 @@ img {
     -webkit-user-drag: none;
 }
 
+/* 화면 오른쪽의 섹션 이동 탭. 모바일에서는 목차 버튼으로 접는다. */
+.section-nav {
+    position: fixed;
+    z-index: 60;
+    top: 50%;
+    right: max(14px, env(safe-area-inset-right));
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 10px;
+    transform: translateY(-50%);
+}
+
+.section-nav__panel {
+    position: relative;
+    order: 0;
+    width: 128px;
+    max-height: calc(100svh - 32px);
+    padding: 12px 8px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 1px solid #e0e7f0;
+    border-radius: 20px;
+    background: #fff;
+    box-shadow: 0 6px 24px rgb(19 42 77 / 10%);
+    scrollbar-width: thin;
+}
+
+.section-nav__heading {
+    padding: 2px 10px 10px;
+    color: #7a879b;
+    font-size: 11px;
+    font-weight: var(--font-weight-bold);
+    letter-spacing: .04em;
+}
+
+.section-nav ul {
+    list-style: none;
+}
+
+.section-nav a {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 32px;
+    padding: 7px 9px;
+    border-radius: 10px;
+    color: #586579;
+    font-size: 12px;
+    font-weight: var(--font-weight-medium);
+    line-height: 1.4;
+    text-decoration: none;
+}
+
+.section-nav a::before {
+    content: "";
+    flex: 0 0 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: #cbd4df;
+}
+
+.section-nav a:hover {
+    background: #f3f6fb;
+    color: #1d5fd0;
+}
+
+.section-nav a[aria-current="location"] {
+    background: #eaf2ff;
+    color: #1c62d8;
+    font-weight: var(--font-weight-bold);
+}
+
+.section-nav a[aria-current="location"]::before {
+    background: currentColor;
+}
+
+.section-nav__toggle {
+    display: none;
+    order: 1;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 46px;
+    padding: 10px 14px;
+    border: 1px solid #dce5f1;
+    border-radius: 24px;
+    background: #fff;
+    box-shadow: 0 4px 18px rgb(19 42 77 / 14%);
+    color: #233a5d;
+    font: inherit;
+    font-size: 14px;
+    font-weight: var(--font-weight-bold);
+    cursor: pointer;
+}
+
+.section-nav__toggle svg {
+    width: 20px;
+    height: 20px;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.section-nav__toggle .section-nav__chevron {
+    width: 14px;
+    height: 14px;
+    transform: rotate(-90deg);
+}
+
+.section-nav.is-open .section-nav__chevron {
+    transform: rotate(90deg);
+}
+
+.section-nav :focus-visible {
+    outline: 2px solid #2f7ef6;
+    outline-offset: 2px;
+}
+
+@media (max-width: 1199px), (hover: none) and (pointer: coarse) {
+    .section-nav {
+        top: auto;
+        right: max(12px, env(safe-area-inset-right));
+        bottom: calc(20px + env(safe-area-inset-bottom));
+        transform: none;
+    }
+
+    .section-nav__toggle {
+        display: flex;
+    }
+
+    .section-nav__panel {
+        display: none;
+        width: 184px;
+        max-height: min(65svh, 560px);
+        padding: 14px 10px;
+    }
+
+    .section-nav.is-open .section-nav__panel {
+        display: block;
+    }
+
+    .section-nav a {
+        gap: 10px;
+        min-height: 44px;
+        padding: 10px 12px;
+        font-size: 14px;
+    }
+}
+
 /* ===== 02. 첫 화면: 전체 그림 → PC, 100vh 소개와 기기별 미리보기 ===== */
 .story {
     position: relative;

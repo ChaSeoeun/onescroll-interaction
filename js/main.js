@@ -55,6 +55,88 @@ function bindSectionLinks(links, findTarget) {
     });
 }
 
+// 고정 목차: 섹션 이동과 현재 위치 표시
+function initSectionNavigation() {
+    const nav = document.querySelector(".section-nav");
+    if (!nav) return;
+    const toggle = nav.querySelector(".section-nav__toggle");
+    const panel = nav.querySelector(".section-nav__panel");
+    const links = [...nav.querySelectorAll('a[href^="#"]')];
+    const targets = links.map(link => document.getElementById(link.hash.slice(1)));
+    const compact = window.matchMedia("(max-width: 1199px), (hover: none) and (pointer: coarse)");
+    let bounds = [];
+    let pageHeight = 0;
+    let frame = 0;
+    let activeIndex = -1;
+
+    const setOpen = (open, restoreFocus = false) => {
+        const expanded = !compact.matches || open;
+        nav.classList.toggle("is-open", expanded);
+        toggle.setAttribute("aria-expanded", String(expanded));
+        panel.inert = !expanded;
+        panel.setAttribute("aria-hidden", String(!expanded));
+        if (restoreFocus) toggle.focus({ preventScroll: true });
+        if (expanded && compact.matches && activeIndex >= 0) {
+            panel.scrollTop = Math.max(0, links[activeIndex].offsetTop - panel.clientHeight / 2);
+        }
+    };
+    const update = () => {
+        frame = 0;
+        const line = window.scrollY + Math.min(window.innerHeight * 0.3, 200);
+        let index = bounds.findIndex(bound => line >= bound.top && line < bound.bottom);
+        if (window.scrollY + window.innerHeight >= pageHeight - 2) index = links.length - 1;
+        if (index === activeIndex) return;
+        activeIndex = index;
+        links.forEach((link, linkIndex) => {
+            if (linkIndex === index) link.setAttribute("aria-current", "location");
+            else link.removeAttribute("aria-current");
+        });
+    };
+    const schedule = () => {
+        if (!frame) frame = requestAnimationFrame(update);
+    };
+    const measure = () => {
+        // 섹션 위치는 배치가 바뀔 때 저장한다. 드로잉 중에는 다시 측정하지 않는다.
+        bounds = targets.map(target => {
+            if (!target) return { top: Infinity, bottom: Infinity };
+            const rect = target.getBoundingClientRect();
+            return { top: rect.top + window.scrollY, bottom: rect.bottom + window.scrollY };
+        });
+        pageHeight = document.documentElement.scrollHeight;
+        schedule();
+    };
+
+    toggle.addEventListener("click", () => setOpen(toggle.getAttribute("aria-expanded") !== "true"));
+    nav.addEventListener("keydown", event => {
+        if (event.key === "Escape" && compact.matches) setOpen(false, true);
+    });
+    document.addEventListener("click", event => {
+        if (compact.matches && !nav.contains(event.target)) setOpen(false);
+    });
+    bindSectionLinks(links, (_, index) => targets[index]);
+    links.forEach((link, index) => {
+        link.addEventListener("click", event => {
+            if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            if (compact.matches) setOpen(false);
+            const target = targets[index];
+            if (target) {
+                target.setAttribute("tabindex", "-1");
+                target.focus({ preventScroll: true });
+            }
+        });
+    });
+    compact.addEventListener("change", () => {
+        setOpen(false);
+        measure();
+    });
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule, { passive: true });
+    window.addEventListener("load", measure);
+    ScrollTrigger.addEventListener("refresh", measure);
+    setOpen(false);
+    measure();
+}
+
 // 02. 첫 화면: 큰 그림 → PC, 100vh 소개, 기기 선택과 회전
 // ---------------------------------------------------------------------------
 function initHero() {
@@ -2892,3 +2974,4 @@ initMotivationEvents();
 initMembership();
 initFamily();
 initAwards();
+initSectionNavigation();
