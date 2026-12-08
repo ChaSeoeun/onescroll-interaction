@@ -1719,8 +1719,8 @@ img {
 
 /* ===== 05. 동화 갤러리와 학습 구성 ===== */
 .stories-scroll {
-    /* 전체 640vh 중 마지막 120vh는 화면이 점으로 모이는 전환 구간 */
-    height: 640vh;
+    /* 기본 640vh에 모바일 주제의 넘치는 높이를 더한다. 마지막 120vh는 원 전환 구간. */
+    height: calc(640vh + var(--stories-topics-overflow, 0px));
     width: 100vw;
     margin-left: calc(50% - 50vw);
 }
@@ -2280,16 +2280,13 @@ img {
     }
 
     .stories-topics {
+        bottom: auto;
+        min-height: 100%;
         justify-content: safe center;
         gap: 24px;
         padding-inline: 20px;
-        overflow-x: hidden;
-        overflow-y: hidden;
+        overflow: visible;
         background: #fff;
-    }
-
-    .stories-topics.is-ready {
-        overflow-y: auto;
     }
 
     .stories-topics-head,
@@ -2497,7 +2494,7 @@ img {
     z-index: 7;
 }
 
-.has-mobile-scroll-draw :is(.scroll-draw__stem, .scroll-exit, .scroll-exit__stem) {
+.has-mobile-scroll-draw :is(.scroll-draw__stem, .scroll-exit) {
     display: none;
 }
 
@@ -2555,17 +2552,6 @@ img {
     fill: none;
     stroke: var(--color-white);
     stroke-linecap: round;
-}
-
-.scroll-exit__stem {
-    position: fixed;
-    top: 0;
-    left: 0;
-    z-index: 1;
-    width: 2px;
-    background: var(--color-white);
-    pointer-events: none;
-    opacity: 0;
 }
 
 /* ===== 07. 동요 소개와 미리 듣기 ===== */
@@ -5717,8 +5703,7 @@ html.awards-image-open {
         position: static;
     }
 
-    .scroll-exit,
-    .scroll-exit__stem {
+    .scroll-exit {
         display: none;
     }
 }

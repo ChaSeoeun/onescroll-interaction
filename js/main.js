@@ -548,6 +548,7 @@ const stories = document.querySelector(".stories");
 const storiesStage = document.querySelector(".stories-stage");
 const storiesScroll = document.querySelector("#storiesScroll");
 const STORIES_IRIS_END = 0.62;
+let storiesTopicsOverflow = 0;
 
 // 갤러리는 등장 상태를 저장하고, 차트·단계표·주제는 스크롤 위치로 계산한다.
 function initStories() {
@@ -597,6 +598,8 @@ function initStories() {
     let switching = false;
     let storiesGalleryArmed = false;
     let storiesProgress = 0;
+    let storiesTopicsRead = 0;
+    const STORIES_TOPICS_END = 0.9;
 
     // 제목(5,800편)이 보인 상태에서 휠 한 번 정도 내리면 썸네일이 나온다
     const STORIES_GALLERY_SCROLL = 40;
@@ -764,7 +767,7 @@ function initStories() {
 
     function storiesTopicsT(progress) {
         const start = 0.72;
-        const end = 0.9;
+        const end = STORIES_TOPICS_END;
         return Math.min(1, Math.max(0, (progress - start) / (end - start)));
     }
 
@@ -831,15 +834,11 @@ function initStories() {
             visibility: levelsT > 0.001 && levelsY > -shift * 1.02 ? "visible" : "hidden"
         });
         gsap.set(storiesTopics, {
-            y: topicsY,
+            y: topicsY - storiesTopicsRead,
             visibility: topicsT > 0.001 ? "visible" : "hidden"
         });
         gsap.set(storiesTopicReveals, { opacity: 1, y: 0 });
         const ready = topicsT > 0.98 && !exiting;
-        // 다른 장면으로 이동한 뒤에도 내부 스크롤이 남아 제목을 잘라내지 않게 한다.
-        if (compactTopics && (!ready || !storiesTopics.classList.contains("is-ready"))) {
-            storiesTopics.scrollTop = 0;
-        }
         storiesTopics.classList.toggle("is-ready", ready);
         storiesTopics.setAttribute("aria-hidden", ready ? "false" : "true");
         const slots = topicsT > 0.001 && !compactTopics ? storiesEnsureCast() : [];
@@ -1387,15 +1386,43 @@ function initStories() {
 
     resetStories();
 
+    if (compactTopics && !reduceMotion) {
+        let readableHeight = Math.min(stories.clientHeight, window.innerHeight);
+        let refreshFrame = 0;
+        const measureTopics = (refresh = true) => {
+            // 주소창이 다시 펼쳐져도 아래 버튼이 가려지지 않도록 작은 화면 높이를 유지한다.
+            readableHeight = Math.min(readableHeight, stories.clientHeight, window.innerHeight);
+            const overflow = Math.max(0, Math.ceil(storiesTopics.scrollHeight - readableHeight));
+            if (overflow === storiesTopicsOverflow) return;
+            storiesTopicsOverflow = overflow;
+            storiesScroll.style.setProperty("--stories-topics-overflow", `${overflow}px`);
+            if (refresh && !refreshFrame) {
+                refreshFrame = requestAnimationFrame(() => {
+                    refreshFrame = 0;
+                    ScrollTrigger.refresh();
+                });
+            }
+        };
+        measureTopics(false);
+        ScrollTrigger.addEventListener("refreshInit", () => measureTopics(false));
+        const topicsResize = new ResizeObserver(() => measureTopics());
+        topicsResize.observe(storiesTopics);
+        topicsResize.observe(stories);
+        document.fonts?.ready.then(() => measureTopics());
+    }
+
     function storiesSplit(self) {
         const total = self.end - self.start;
         const height = compactTopics ? stories.clientHeight : window.innerHeight;
         const extra = height * 1.2;
-        const main = Math.max(height, total - extra);
+        const main = Math.max(height, total - extra - storiesTopicsOverflow);
         const y = self.progress * total;
+        // 주제가 다 올라온 뒤에는 넘치는 본문을 먼저 읽고, 마지막 버튼 다음에 화면을 닫는다.
+        const topicsRead = clamp(y - main * STORIES_TOPICS_END, 0, storiesTopicsOverflow);
         return {
-            main: clamp(y / main, 0, 1),
-            exit: clamp((y - main) / extra, 0, 1)
+            main: clamp((y - topicsRead) / main, 0, 1),
+            topicsRead,
+            exit: clamp((y - main - storiesTopicsOverflow) / extra, 0, 1)
         };
     }
 
@@ -1423,6 +1450,7 @@ function initStories() {
     function syncStoriesScroll(self) {
         const split = storiesSplit(self);
         storiesProgress = split.main;
+        storiesTopicsRead = split.topicsRead;
         if (!storiesGalleryArmed && storiesScrolledIn(self) >= STORIES_GALLERY_SCROLL) {
             storiesGalleryArmed = true;
         }
@@ -1476,7 +1504,6 @@ const scrollLpPath = document.querySelector("#lp-player-path");
 const scrollStem = document.querySelector(".scroll-draw__stem");
 const scrollDrawSvg = document.querySelector(".scroll-draw");
 const scrollExitPath = document.querySelector(".scroll-exit__path");
-const scrollExitStem = document.querySelector(".scroll-exit__stem");
 const scrollOpen = document.querySelector(".scroll-open");
 
 function scrollDrawLengths() {
@@ -1612,8 +1639,9 @@ function placeScrollDotFromExit(exit) {
 }
 
 function exitStrokeWidth() {
-    const width = scrollDrawSvg ? scrollDrawSvg.getBoundingClientRect().width : 0;
-    return width ? 2.5 * width / 941 : 2;
+    const matrix = scrollLpPath?.getScreenCTM();
+    const width = Number(scrollLpPath?.getAttribute("stroke-width")) || 2.5;
+    return matrix ? width * Math.hypot(matrix.a, matrix.b) : 2;
 }
 
 function drawEndScroll() {
@@ -1624,7 +1652,6 @@ function drawEndScroll() {
 
 function hideScrollExit() {
     if (scrollExitPath) scrollExitPath.style.opacity = "0";
-    if (scrollExitStem) gsap.set(scrollExitStem, { opacity: 0, height: 0 });
     if (scrollDot && scrollDrawProgress >= 0.995) {
         gsap.set(scrollDot, { opacity: 0, scale: 1 });
         setScrollDotRadius();
@@ -1645,7 +1672,7 @@ function paintScrollExit() {
 
     const scroll = window.scrollY;
     const pageEndY = end.y + scroll;
-    const centerX = window.innerWidth / 2;
+    const centerX = end.x;
     const start = drawEndScroll();
     const openTop = openRect.top + scroll;
     const available = Math.max(window.innerHeight * 0.34, openTop - start);
@@ -1657,17 +1684,8 @@ function paintScrollExit() {
     const yOf = pageY => pageY - scroll;
     const endScreenY = yOf(pageEndY);
     const stroke = exitStrokeWidth();
-    const bridgeOverlap = Math.max(12, stroke * 4);
-    const bridgeStart = Math.min(endScreenY, openRect.top) - bridgeOverlap;
-    scrollExitPath.setAttribute("d", `M ${centerX} ${bridgeStart} V ${yOf(pageArriveY)}`);
-    const length = scrollExitPath.getTotalLength() || 1;
-    const bridgeLen = Math.min(length, Math.max(0, endScreenY - bridgeStart));
+    const bridgeStart = Math.min(endScreenY, openRect.top);
     const drawT = clamp((scroll - start) / drawScroll, 0, 1);
-    const drawn = bridgeLen + (length - bridgeLen) * drawT;
-    scrollExitPath.style.strokeWidth = stroke + "px";
-    scrollExitPath.style.strokeDasharray = `${length} ${length}`;
-    scrollExitPath.style.strokeDashoffset = String(length - drawn);
-    scrollExitPath.style.opacity = drawn > 1 ? "1" : "0";
 
     const straightT = clamp((scroll - (start + drawScroll)) / Math.max(1, available - drawScroll), 0, 1);
     const travel = Math.max(1, scrollOpen.offsetHeight - window.innerHeight);
@@ -1678,18 +1696,13 @@ function paintScrollExit() {
     const tipY = showBloom
         ? window.innerHeight / 2
         : lerp(pageArriveY, openTop + window.innerHeight / 2, straightT) - scroll;
-    const stemHeight = Math.max(0, tipY - arriveY);
-    const stemOverlap = stroke * 0.45;
-    if (scrollExitStem) {
-        scrollExitStem.style.width = stroke + "px";
-        gsap.set(scrollExitStem, {
-            x: centerX,
-            y: arriveY - (drawT >= 1 ? stemOverlap : 0),
-            xPercent: -50,
-            height: stemHeight + (drawT >= 1 ? stemOverlap : 0),
-            opacity: drawT >= 1 && stemHeight > 1 ? 1 : 0
-        });
-    }
+    // 이어지는 선 전체를 같은 SVG 경로로 그려 CSS 막대와의 픽셀 경계를 없앤다.
+    const drawnTipY = drawT < 1 ? lerp(endScreenY, arriveY, drawT) : tipY;
+    scrollExitPath.setAttribute("d", `M ${centerX} ${bridgeStart} V ${drawnTipY}`);
+    scrollExitPath.style.strokeWidth = stroke + "px";
+    scrollExitPath.style.strokeDasharray = "none";
+    scrollExitPath.style.strokeDashoffset = "0";
+    scrollExitPath.style.opacity = drawnTipY - bridgeStart > 1 ? "1" : "0";
 
     const coverRadius = Math.hypot(window.innerWidth, window.innerHeight) * 0.54;
 
@@ -1704,8 +1717,7 @@ function paintScrollExit() {
                 transformOrigin: "50% 50%"
             });
         } else if (drawT < 1) {
-            const tip = scrollExitPath.getPointAtLength(Math.min(length, drawn));
-            gsap.set(scrollDot, { x: tip.x, y: tip.y, scale: 1, opacity: 1 });
+            gsap.set(scrollDot, { x: centerX, y: drawnTipY, scale: 1, opacity: 1 });
         } else {
             gsap.set(scrollDot, { x: centerX, y: tipY, scale: 1, opacity: 1 });
         }
@@ -1713,7 +1725,6 @@ function paintScrollExit() {
 
     if (bloomT > 0.96) {
         scrollExitPath.style.opacity = "0";
-        if (scrollExitStem) gsap.set(scrollExitStem, { opacity: 0 });
     }
     paintSong();
 }
@@ -1749,13 +1760,23 @@ function initMobileScrollDraw() {
         return lpOffset ? point.matrixTransform(lpOffset) : point;
     };
     const endPoint = pointAt(1);
-    const connector = make("line", { class: "scroll-draw__mobile-line", x1: startPoint.x, x2: startPoint.x, stroke: "#fff", "stroke-width": 2.5 });
-    const exit = make("line", { class: "scroll-draw__mobile-line", x1: endPoint.x, x2: endPoint.x, y1: endPoint.y, "stroke-width": 2.5, stroke: "#fff" });
+    const strokeWidth = scrollLpPath?.getAttribute("stroke-width") || "2.5";
+    const connector = make("line", { class: "scroll-draw__mobile-line", x1: startPoint.x, x2: startPoint.x, stroke: "#fff", "stroke-width": strokeWidth });
+    const lpDrawing = scrollLpPath?.getAttribute("d") || `M ${endPoint.x} ${endPoint.y}`;
+    const lpInverse = lpOffset?.inverse();
+    const exit = make("path", {
+        class: "scroll-draw__mobile-line",
+        d: lpDrawing,
+        transform: scrollLpPath?.getAttribute("transform") || "",
+        fill: "none", stroke: "#fff", "stroke-width": strokeWidth,
+        "stroke-linecap": "round", "stroke-linejoin": "round"
+    });
     const dot = make("circle", { class: "scroll-draw__mobile-dot", r: 6, fill: "#fff" });
     document.documentElement.classList.add("has-mobile-scroll-draw");
     let geometry;
     let frame = 0;
     let shift = 0;
+    let appliedShift = 0;
     let hold = 0;
     let wasVisible = false;
 
@@ -1795,6 +1816,7 @@ function initMobileScrollDraw() {
         scrollDrawHold = hold;
         const transform = `translate(${shift}px, ${hold}px)`;
         if (scrollDrawSvg.style.transform !== transform) scrollDrawSvg.style.transform = transform;
+        appliedShift = shift;
 
         setDrawOffset(scrollDrawPath, String(1 - clamp(progress / noteShare, 0, 1)));
         setDrawOffset(scrollLpPath, String(1 - clamp((progress - noteShare) / (1 - noteShare), 0, 1)));
@@ -1817,8 +1839,16 @@ function initMobileScrollDraw() {
         const exitTip = drawT < 1 ? lerp(pageEnd, arrive, drawT) : lerp(arrive, g.openTop + visibleHeight / 2, straightT);
         const bloom = progress === 1 && scroll >= g.openTop && scroll < g.openTop + g.openHeight && straightT === 1;
         const bloomT = clamp((scroll - g.openTop) / Math.max(1, g.openHeight - visibleHeight), 0, 1);
-        set(exit, "y2", localY(exitTip));
+        // LP의 마지막 세로선부터 점까지 한 경로로 이어 같은 방식으로 렌더링한다.
+        if (progress === 1) {
+            const tail = scrollDrawSvg.createSVGPoint();
+            tail.x = endPoint.x;
+            tail.y = localY(exitTip);
+            const localTail = lpInverse ? tail.matrixTransform(lpInverse) : tail;
+            set(exit, "d", `${lpDrawing} L ${localTail.x} ${localTail.y}`);
+        }
         set(exit, "opacity", progress === 1 && bloomT <= 0.96 ? 1 : 0);
+        set(scrollLpPath, "opacity", progress === 1 ? 0 : 1);
 
         let point;
         if (progress > 0 && progress < 1) point = pointAt(progress);
@@ -1846,19 +1876,21 @@ function initMobileScrollDraw() {
         const height = stories.clientHeight;
         const scale = rect.width / scrollDrawSvg.viewBox.baseVal.width;
         const top = rect.top + window.scrollY - hold;
-        const left = rect.left - shift;
+        // 다음 프레임의 예정 이동량이 아니라 실제 반영된 이동량만 측정값에서 뺀다.
+        const left = rect.left - appliedShift;
         const storyTop = storyRect.top + window.scrollY;
         const trigger = ScrollTrigger.getAll().find(item => item.trigger === storiesScroll && !item.vars.endTrigger);
         const storyTravel = Math.max(0, storyRect.height - height);
         const totalTravel = trigger ? trigger.end - trigger.start : storyTravel;
-        const main = Math.max(height, totalTravel - height * 1.2);
+        const main = Math.max(height, totalTravel - height * 1.2 - storiesTopicsOverflow);
+        const exitStart = storyTop + main + storiesTopicsOverflow;
         shift = width / 2 - left - startPoint.x * scale;
         geometry = {
             top, scale, width, height, storyTop, storyTravel,
             drawStart: top - height * 0.8,
             drawEnd: top + rect.height - height * 0.3,
-            exitStart: storyTop + main,
-            growStart: storyTop + main + height * 1.2 * STORIES_IRIS_END,
+            exitStart,
+            growStart: exitStart + height * 1.2 * STORIES_IRIS_END,
             openTop: openRect.top + window.scrollY,
             openHeight: openRect.height
         };
