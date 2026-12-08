@@ -24,7 +24,7 @@
     --font-size-36: 36px;
     --font-size-50: 50px;
     --font-size-52: 52px;
-    --font-size-section-title: clamp(28px, 2.7vw, 38px);
+    --font-size-section-title: clamp(30px, 3.6vw, 48px);
     --font-size-section-lead: clamp(18px, 1.7vw, 22px);
 
     --font-weight-regular: 400;
@@ -73,14 +73,22 @@
 
     --content-width: 1260px;
     --page-pad: 10vw;
-    --section-gap: clamp(160px, 22vh, 280px);
-    --section-padding: clamp(96px, 10vw, 144px);
+    --section-padding: clamp(80px, 8vw, 128px);
 }
 
-/* 공통 제목. 화면 크기에 따른 예외는 각 섹션의 미디어 쿼리를 따른다. */
+/* 섹션 간격과 제목 크기는 이 두 클래스에서만 관리한다. */
+.section-spacing {
+    margin-block: 0;
+    padding-block: var(--section-padding);
+}
+
+.section-title {
+    font-size: var(--font-size-section-title);
+}
+
+/* 섹션별 제목의 색상과 서체 표현 */
 .copy__title,
 .principles__title {
-    font-size: var(--font-size-50);
     font-weight: var(--font-weight-extrabold);
     letter-spacing: var(--tracking-tight);
     line-height: var(--line-height-subtitle);
@@ -89,7 +97,6 @@
 .materials-header h2,
 .events-header h2,
 .family-header h2 {
-    font-size: var(--font-size-section-title);
     font-weight: var(--font-weight-750);
     letter-spacing: var(--tracking-heading);
     line-height: var(--line-height-heading);

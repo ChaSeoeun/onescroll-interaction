@@ -389,13 +389,26 @@ function initPrinciplesIntro() {
 // 화면 폭에 맞춰 카드 간격과 순환 배치를 계산한다.
 function initInterviews() {
     const compactLayout = window.matchMedia("(max-width: 1199px), (hover: none) and (pointer: coarse)");
+    let refreshTimer;
     document.querySelectorAll(".interview").forEach((root) => {
         const cards = [...root.querySelectorAll(".interview__card")];
         const prev = root.querySelector(".interview__nav--prev");
         const next = root.querySelector(".interview__nav--next");
         const stage = root.querySelector(".interview__stage");
+        const viewport = root.querySelector(".interview__viewport");
         if (!cards.length || !prev || !next) return;
         let index = cards.length <= 4 ? 0 : Math.floor((cards.length - 1) / 2);
+
+        function fitCardHeights() {
+            cards.forEach(card => { card.style.height = "auto"; });
+            const height = Math.ceil(Math.max(...cards.map(card => card.offsetHeight)));
+            cards.forEach(card => { card.style.height = `${height}px`; });
+            const viewportHeight = `${Math.ceil(height * 1.04 + 64)}px`;
+            if (viewport.style.height === viewportHeight) return;
+            viewport.style.height = viewportHeight;
+            clearTimeout(refreshTimer);
+            refreshTimer = setTimeout(() => ScrollTrigger.refresh(), 50);
+        }
 
         function paint() {
             const gap = 32;
@@ -415,6 +428,7 @@ function initInterviews() {
                     card.style.opacity = "1";
                     card.style.visibility = "visible";
                 });
+                fitCardHeights();
                 return;
             }
             // 넓은 화면에서 나란히 배치하며 지정한 크기를 지워 반응형 카드 폭으로 돌아간다.
@@ -422,6 +436,7 @@ function initInterviews() {
                 card.style.width = "";
                 card.style.marginLeft = "";
             });
+            fitCardHeights();
             const cardWidth = cards[0].offsetWidth;
             const compact = compactLayout.matches;
             const step = compact
@@ -459,11 +474,13 @@ function initInterviews() {
             });
         });
         window.addEventListener("resize", paint);
+        document.fonts?.ready.then(paint);
         paint();
     });
 }
 
 function initPrinciplesToggles() {
+    const compactLayout = window.matchMedia("(max-width: 1199px), (hover: none) and (pointer: coarse)");
     const entries = [...document.querySelectorAll(".principles__toggle")].map(button => {
         const item = button.closest("li");
         return { button, item, panel: item.querySelector(".principles__panel") };
@@ -477,13 +494,21 @@ function initPrinciplesToggles() {
         clearTimeout(refreshTimer);
         refreshTimer = setTimeout(() => ScrollTrigger.refresh(), 300);
     };
+    const applyLayout = () => {
+        entries.forEach((entry, index) => {
+            entry.button.disabled = !compactLayout.matches;
+            setOpen(entry, !compactLayout.matches || index === 0);
+        });
+    };
     entries.forEach((entry, index) => {
-        setOpen(entry, index === 0);
         entry.button.addEventListener("click", () => {
+            if (!compactLayout.matches) return;
             const open = !entry.item.classList.contains("is-open");
             entries.forEach(other => setOpen(other, other === entry && open));
         });
     });
+    compactLayout.addEventListener("change", applyLayout);
+    applyLayout();
 }
 
 // 04. 화면 크기 변경 시 스크롤 위치 복원
@@ -1863,10 +1888,17 @@ function chooseSong(index) {
     else ejectSong();
 }
 
-function songIntroMaxScale() {
-    const small = Math.min(67, Math.max(window.innerWidth * 0.0315, window.innerWidth * 0.046));
-    const large = Math.min(190, Math.max(76, window.innerWidth * 0.1));
-    return large / Math.max(1, small);
+function songIntroMaxScale(shrinkStart) {
+    const heading = songIntroCopy?.querySelector("h2");
+    if (!heading) return 1;
+    const current = parseFloat(getComputedStyle(songIntroCopy).getPropertyValue("--song-title-scale")) || 1;
+    const baseWidth = heading.getBoundingClientRect().width / current;
+    const viewportWidth = document.documentElement.clientWidth;
+    const bounds = songIntroCopy.getBoundingClientRect();
+    const center = bounds.left + bounds.width / 2;
+    const circleRadius = lerp(6, Math.hypot(window.innerWidth, window.innerHeight) * 0.54, shrinkStart);
+    const available = Math.min(viewportWidth * 0.92, 2 * Math.min(center - 16, viewportWidth - center - 16), circleRadius * 2 - 32);
+    return Math.max(0.01, (available - 2) / Math.max(1, baseWidth));
 }
 
 function placeSongIntroScale() {
@@ -1879,22 +1911,19 @@ function placeSongIntroScale() {
     let t = clamp((bloomT - shrinkStart) / (1 - shrinkStart), 0, 1);
     if (!open || open.bottom <= 0) t = 1;
     const eased = t * t * (3 - 2 * t);
-    let scale = lerp(songIntroMaxScale(), 1, eased);
-    const heading = songIntroCopy.querySelector("h2");
-    if (heading) {
-        const fit = (window.innerWidth * 0.92) / Math.max(1, heading.scrollWidth);
-        scale = Math.max(1, Math.min(scale, fit));
-    }
+    const maximum = songIntroMaxScale(shrinkStart);
+    // 좁은 화면도 한 줄을 유지하면서 시작 크기보다 작아지도록 한다.
+    const settled = Math.min(1, maximum * 0.85);
+    const scale = lerp(maximum, settled, eased);
     gsap.set(songIntroCopy, {
-        scale,
-        transformOrigin: "50% 50%"
+        scale: 1,
+        "--song-title-scale": scale
     });
 }
 
 // 흰 원이 커지는 동안 제목을 body로 옮긴다. 부모의 잘림·고정 좌표 간섭을 피한 뒤 복원.
 function paintSong() {
     if (!songScroll || !songIntro || !songPlayer || reduceMotion) return;
-    placeSongIntroScale();
     const open = scrollOpen ? scrollOpen.getBoundingClientRect() : null;
     const openTop = open ? open.top + window.scrollY : 0;
     const travel = scrollOpen ? Math.max(1, scrollOpen.offsetHeight - window.innerHeight) : 1;
@@ -1921,6 +1950,7 @@ function paintSong() {
             opacity: 1,
             clipPath: `circle(${6 * dotScale}px at 50% 50%)`
         });
+        placeSongIntroScale();
         return;
     }
     if (songIntroPin && songIntroHold) {
@@ -1935,6 +1965,7 @@ function paintSong() {
         songIntro.classList.remove("is-cover");
         gsap.set(songIntro, { clearProps: "transform,clipPath,opacity" });
     }
+    placeSongIntroScale();
 }
 
 function initSong() {
