@@ -24,6 +24,11 @@ body {
     font-family: var(--font-sans);
 }
 
+html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+}
+
 body {
     padding: 0 var(--page-pad);
 }
@@ -203,7 +208,7 @@ img {
     grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
     align-items: start;
     gap: 0 clamp(32px, 5vw, 72px);
-    width: min(var(--content-width), calc(100% - clamp(40px, 8vw, 160px)));
+    width: min(var(--content-width), calc(100% - var(--page-pad) * 2));
     margin-inline: auto;
 }
 
@@ -330,7 +335,7 @@ img {
 .opening-scene__brand {
     margin-bottom: 2.4cqh;
     color: #528078;
-    font-size: min(1.05cqw, 1.7cqh);
+    font-size: clamp(11px, min(1.05cqw, 1.7cqh), 16px);
     font-weight: var(--font-weight-bold);
     letter-spacing: .24em;
 }
@@ -369,7 +374,7 @@ img {
     align-items: center;
     gap: 1.2cqw;
     color: #4e6a55;
-    font-size: min(.68cqw, 1.2cqh);
+    font-size: clamp(10px, min(.68cqw, 1.2cqh), 12px);
     font-weight: var(--font-weight-semibold);
     letter-spacing: .17em;
     white-space: nowrap;
@@ -393,7 +398,7 @@ img {
 
     .opening-scene__brand {
         margin-bottom: 3cqh;
-        font-size: 2.8cqw;
+        font-size: max(11px, 2.8cqw);
     }
 
     .opening-scene__title {
@@ -409,7 +414,7 @@ img {
     .opening-scene__scroll {
         bottom: 8cqh;
         gap: 3cqw;
-        font-size: 2.1cqw;
+        font-size: max(10px, 2.1cqw);
     }
 }
 
@@ -835,6 +840,7 @@ img {
 
     .story__layout {
         grid-template-columns: minmax(0, 1fr);
+        width: calc(100% - var(--page-pad) * 2);
         max-width: 720px;
     }
 
@@ -1854,7 +1860,7 @@ img {
 @media (max-width: 1199px), (hover: none) and (pointer: coarse) {
     .interview,
     #merits {
-        --card-w: min(340px, calc(100vw - 112px));
+        --card-w: min(340px, calc(100vw - 64px));
     }
 
     .interview__stage {
@@ -1870,8 +1876,8 @@ img {
 
 /* ===== 05. 동화 갤러리와 학습 구성 ===== */
 .stories-scroll {
-    /* 기본 640vh에 모바일 주제의 넘치는 높이를 더한다. 마지막 120vh는 원 전환 구간. */
-    height: calc(640vh + var(--stories-topics-overflow, 0px));
+    /* 기본 640vh에 단계표·주제의 넘치는 높이를 더한다. 마지막 120vh는 원 전환 구간. */
+    height: calc(640vh + var(--stories-levels-overflow, 0px) + var(--stories-topics-overflow, 0px));
     width: 100vw;
     margin-left: calc(50% - 50vw);
 }
@@ -2114,7 +2120,7 @@ img {
     left: 50%;
     top: 50%;
     z-index: 0;
-    width: min(92vw, 1380px);
+    width: min(1380px, calc(100% - var(--page-pad) * 2));
     height: fit-content;
     margin: 0;
     padding: 2.8vh 1.8vw 2.2vh;
@@ -2427,7 +2433,37 @@ img {
     }
 
     .stories {
+        --stories-panel-pad: max(16px, env(safe-area-inset-left), env(safe-area-inset-right));
         width: 100%;
+    }
+
+    .stories-levels {
+        width: min(1100px, calc(100% - var(--stories-panel-pad) * 2));
+        padding: 16px clamp(10px, 2vw, 20px);
+        padding-block: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-bottom));
+    }
+
+    .stories-levels table {
+        table-layout: fixed;
+        font-size: clamp(12px, 1.65vw, 16px);
+    }
+
+    .stories-levels th,
+    .stories-levels td {
+        padding: 9px 4px;
+        line-height: 1.4;
+        overflow-wrap: anywhere;
+    }
+
+    .stories-levels thead tr:first-child th:nth-child(1) { width: 9%; }
+    .stories-levels thead tr:first-child th:nth-child(2) { width: 29%; }
+    .stories-levels thead tr:first-child th:nth-child(3) { width: 12%; }
+    .stories-levels thead tr:first-child th:nth-child(4) { width: 19%; }
+    .stories-levels thead tr:first-child th:nth-child(5) { width: 31%; }
+
+    .stories-levels ul {
+        font-size: 13px;
+        line-height: 1.65;
     }
 
     .stories-topics {
@@ -2435,7 +2471,8 @@ img {
         min-height: 100%;
         justify-content: safe center;
         gap: 24px;
-        padding-inline: 20px;
+        padding-inline: max(20px, env(safe-area-inset-left), env(safe-area-inset-right));
+        padding-bottom: max(var(--section-padding), calc(96px + env(safe-area-inset-bottom)));
         overflow: visible;
         background: #fff;
     }
@@ -2581,7 +2618,7 @@ img {
 @media (max-width: 599px) {
     .stories-topics {
         gap: 20px;
-        padding-inline: 16px;
+        padding-inline: max(16px, env(safe-area-inset-left), env(safe-area-inset-right));
     }
 
     .stories-topics-chips {
@@ -2797,7 +2834,7 @@ img {
 
 .song-content {
     position: relative;
-    width: min(1240px, 94vw);
+    width: min(1240px, calc(100% - var(--page-pad) * 2));
     margin: 0 auto;
     padding-inline: clamp(24px, 4.5vw, 64px);
     border-radius: clamp(24px, 3vw, 40px);
@@ -3639,7 +3676,7 @@ img {
 
 .class-table {
     width: 100%;
-    min-width: 900px;
+    min-width: min(900px, 100%);
     border-collapse: separate;
     border-spacing: 0;
     text-align: left;
@@ -3825,6 +3862,51 @@ img {
 }
 
 @media (max-width: 599px) {
+    .class-brand {
+        gap: 16px;
+        font-size: 22px;
+    }
+
+    .class-steps {
+        margin-top: 32px;
+    }
+
+    .class-steps::before {
+        left: 16px;
+    }
+
+    .class-step {
+        --class-step-indent: 48px;
+    }
+
+    .class-step-number {
+        left: 0;
+        width: 32px;
+        height: 32px;
+        font-size: 12px;
+    }
+
+    .class-demo-heading {
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .class-choice-grid label {
+        min-height: 44px;
+        font-size: 14px;
+    }
+
+    .class-rewards li {
+        align-items: center;
+        gap: 8px;
+        padding: 10px 12px;
+        white-space: normal;
+    }
+
+    .class-rewards li b {
+        flex-shrink: 0;
+    }
+
     .class-types {
         width: calc(100% + var(--page-pad) * 2 - 32px);
         margin-left: calc(16px - var(--page-pad));
@@ -3939,7 +4021,7 @@ html.class-video-open {
         grid-template-columns: minmax(0, 1fr);
         gap: 28px;
         min-height: 0;
-        padding: 0 0 60px 64px;
+        padding: 0 0 60px var(--class-step-indent, 64px);
     }
 
     .class-step-copy > p {

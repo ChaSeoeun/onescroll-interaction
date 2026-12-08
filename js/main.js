@@ -41,15 +41,16 @@ function revealOnScroll(targets, {
     });
 }
 
-// 섹션 메뉴의 기본 클릭만 부드럽게 이동한다. 새 탭·수정 키 동작은 유지한다.
-function bindSectionLinks(links, findTarget) {
+// 메뉴별 이동 방식을 지정한다. 새 탭·수정 키 동작은 유지한다.
+function bindSectionLinks(links, findTarget, { behavior = reduceMotion ? "instant" : "smooth" } = {}) {
     links.forEach((link, index) => {
         link.addEventListener("click", event => {
             if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
             const target = findTarget(link, index);
             if (!target) return;
             event.preventDefault();
-            target.scrollIntoView({ behavior: reduceMotion ? "instant" : "smooth", block: "start" });
+            target.scrollIntoView({ behavior, block: "start" });
+            if (behavior === "instant") ScrollTrigger.update();
             if (window.location.hash !== link.hash) history.pushState(null, "", link.hash);
         });
     });
@@ -113,7 +114,7 @@ function initSectionNavigation() {
     document.addEventListener("click", event => {
         if (compact.matches && !nav.contains(event.target)) setOpen(false);
     });
-    bindSectionLinks(links, (_, index) => targets[index]);
+    bindSectionLinks(links, (_, index) => targets[index], { behavior: "instant" });
     links.forEach((link, index) => {
         link.addEventListener("click", event => {
             if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -601,27 +602,65 @@ function initPrinciplesToggles() {
 // 실제 너비가 바뀐 경우에만 배치를 재구성하고 이전 스크롤 위치를 복원한다.
 function initResizeRestoration() {
     const resizeScrollKey = "onescroll-resize-y";
-    const savedResizeY = sessionStorage.getItem(resizeScrollKey);
-    if (savedResizeY) sessionStorage.removeItem(resizeScrollKey);
-
-    window.addEventListener("load", () => {
-        if (!savedResizeY) return;
-        window.scrollTo(0, Number(savedResizeY));
-        ScrollTrigger.refresh();
-    });
-
-    let resizeReloadTimer;
+    const savedResize = sessionStorage.getItem(resizeScrollKey);
+    if (savedResize) sessionStorage.removeItem(resizeScrollKey);
     const resizeWidth = window.innerWidth;
+    const selectors = [...document.querySelectorAll('.section-nav a[href^="#"]')].map(link => link.hash);
+    selectors.push(".scroll-draw-section", ".scroll-open");
+    let ranges = [];
+    let position = { y: window.scrollY };
+    let resizeReloadTimer;
+    const capturePosition = () => {
+        if (window.innerWidth !== resizeWidth) return;
+        const y = window.scrollY;
+        const current = ranges.find(range => y >= range.top && y < range.top + range.height);
+        position = current
+            ? { y, selector: current.selector, progress: clamp((y - current.top) / current.height, 0, 1) }
+            : { y };
+    };
+    const measure = () => {
+        if (window.innerWidth !== resizeWidth) return;
+        ranges = selectors.map(selector => {
+            const target = document.querySelector(selector);
+            if (!target) return { selector, top: Infinity, height: 0 };
+            const rect = target.getBoundingClientRect();
+            return { selector, top: rect.top + window.scrollY, height: rect.height };
+        });
+        capturePosition();
+    };
+    ScrollTrigger.addEventListener("refresh", measure);
+    window.addEventListener("scroll", capturePosition, { passive: true });
+    window.addEventListener("load", () => {
+        measure();
+        if (!savedResize) return;
+        let saved;
+        try { saved = JSON.parse(savedResize); }
+        catch { saved = { y: Number(savedResize) || 0 }; }
+        if (typeof saved === "number") saved = { y: saved };
+        requestAnimationFrame(() => {
+            ScrollTrigger.refresh();
+            const target = selectors.includes(saved?.selector) ? document.querySelector(saved.selector) : null;
+            const rect = target?.getBoundingClientRect();
+            // 폭이 바뀌어 섹션 높이가 달라져도 읽던 섹션 안의 위치를 복원한다.
+            const y = rect
+                ? rect.top + window.scrollY + clamp(Number(saved.progress) || 0, 0, 1) * rect.height
+                : Number(saved?.y) || 0;
+            window.scrollTo(0, y);
+            ScrollTrigger.update();
+            measure();
+        });
+    });
     window.addEventListener("resize", () => {
         clearTimeout(resizeReloadTimer);
         if (window.innerWidth === resizeWidth) return;
         resizeReloadTimer = setTimeout(() => {
             // 모바일 주소창·키보드로 높이만 달라질 때는 페이지를 재로딩하지 않는다.
             if (window.innerWidth === resizeWidth) return;
-            sessionStorage.setItem(resizeScrollKey, String(window.scrollY));
+            sessionStorage.setItem(resizeScrollKey, JSON.stringify(position));
             location.reload();
         }, 250);
     });
+    measure();
 }
 
 // 05. 동화: 썸네일 → 구성 비율 → 단계표 → 주제 탐색
@@ -631,6 +670,8 @@ const storiesStage = document.querySelector(".stories-stage");
 const storiesScroll = document.querySelector("#storiesScroll");
 const STORIES_IRIS_END = 0.62;
 let storiesTopicsOverflow = 0;
+let storiesLevelsOverflow = 0;
+let storiesLevelsHeight = 0;
 
 // 갤러리는 등장 상태를 저장하고, 차트·단계표·주제는 스크롤 위치로 계산한다.
 function initStories() {
@@ -681,6 +722,8 @@ function initStories() {
     let storiesGalleryArmed = false;
     let storiesProgress = 0;
     let storiesTopicsRead = 0;
+    let storiesLevelsRead = 0;
+    const STORIES_LEVELS_END = 0.68;
     const STORIES_TOPICS_END = 0.9;
 
     // 제목(5,800편)이 보인 상태에서 휠 한 번 정도 내리면 썸네일이 나온다
@@ -843,7 +886,7 @@ function initStories() {
 
     function storiesLevelsT(progress) {
         const start = 0.5;
-        const end = 0.68;
+        const end = STORIES_LEVELS_END;
         return Math.min(1, Math.max(0, (progress - start) / (end - start)));
     }
 
@@ -891,6 +934,7 @@ function initStories() {
         const chartY = (1 - travel) * shift;
         const levelsY = (1 - levelsT - topicsT) * shift;
         const topicsY = (1 - topicsT) * shift;
+        const levelsAlign = storiesLevelsOverflow > 0 ? (storiesLevelsHeight - shift) / 2 + 16 : 0;
         const chartCover = new Set(storiesChartCoverThumbs());
         const chartPass = new Set(chartT > 0.02 ? storiesChartPassThumbs(chartY) : []);
         const levelsCover = new Set(storiesLevelsCoverThumbs());
@@ -910,7 +954,7 @@ function initStories() {
             xPercent: -50,
             yPercent: -50,
             x: 0,
-            y: levelsY,
+            y: levelsY + levelsAlign - storiesLevelsRead,
             scale: 1,
             opacity: 1,
             visibility: levelsT > 0.001 && levelsY > -shift * 1.02 ? "visible" : "hidden"
@@ -1470,14 +1514,21 @@ function initStories() {
 
     if (compactTopics && !reduceMotion) {
         let readableHeight = Math.min(stories.clientHeight, window.innerHeight);
+        let measuredStageHeight = stories.clientHeight;
         let refreshFrame = 0;
-        const measureTopics = (refresh = true) => {
+        const measurePanels = (refresh = true) => {
             // 주소창이 다시 펼쳐져도 아래 버튼이 가려지지 않도록 작은 화면 높이를 유지한다.
             readableHeight = Math.min(readableHeight, stories.clientHeight, window.innerHeight);
             const overflow = Math.max(0, Math.ceil(storiesTopics.scrollHeight - readableHeight));
-            if (overflow === storiesTopicsOverflow) return;
+            storiesLevelsHeight = storiesLevels.offsetHeight;
+            const levelsOverflow = Math.max(0, Math.ceil(storiesLevelsHeight + 32 - readableHeight));
+            const resized = measuredStageHeight !== stories.clientHeight;
+            measuredStageHeight = stories.clientHeight;
+            if (overflow === storiesTopicsOverflow && levelsOverflow === storiesLevelsOverflow && !resized) return;
             storiesTopicsOverflow = overflow;
+            storiesLevelsOverflow = levelsOverflow;
             storiesScroll.style.setProperty("--stories-topics-overflow", `${overflow}px`);
+            storiesScroll.style.setProperty("--stories-levels-overflow", `${levelsOverflow}px`);
             if (refresh && !refreshFrame) {
                 refreshFrame = requestAnimationFrame(() => {
                     refreshFrame = 0;
@@ -1485,26 +1536,30 @@ function initStories() {
                 });
             }
         };
-        measureTopics(false);
-        ScrollTrigger.addEventListener("refreshInit", () => measureTopics(false));
-        const topicsResize = new ResizeObserver(() => measureTopics());
+        measurePanels(false);
+        ScrollTrigger.addEventListener("refreshInit", () => measurePanels(false));
+        const topicsResize = new ResizeObserver(() => measurePanels());
         topicsResize.observe(storiesTopics);
+        topicsResize.observe(storiesLevels);
         topicsResize.observe(stories);
-        document.fonts?.ready.then(() => measureTopics());
+        document.fonts?.ready.then(() => measurePanels());
     }
 
     function storiesSplit(self) {
         const total = self.end - self.start;
         const height = compactTopics ? stories.clientHeight : window.innerHeight;
         const extra = height * 1.2;
-        const main = Math.max(height, total - extra - storiesTopicsOverflow);
+        const reading = storiesTopicsOverflow + storiesLevelsOverflow;
+        const main = Math.max(height, total - extra - reading);
         const y = self.progress * total;
-        // 주제가 다 올라온 뒤에는 넘치는 본문을 먼저 읽고, 마지막 버튼 다음에 화면을 닫는다.
-        const topicsRead = clamp(y - main * STORIES_TOPICS_END, 0, storiesTopicsOverflow);
+        // 긴 단계표와 주제 내용을 각각 끝까지 읽은 뒤 다음 장면으로 이동한다.
+        const levelsRead = clamp(y - main * STORIES_LEVELS_END, 0, storiesLevelsOverflow);
+        const topicsRead = clamp(y - levelsRead - main * STORIES_TOPICS_END, 0, storiesTopicsOverflow);
         return {
-            main: clamp((y - topicsRead) / main, 0, 1),
+            main: clamp((y - levelsRead - topicsRead) / main, 0, 1),
+            levelsRead,
             topicsRead,
-            exit: clamp((y - main - storiesTopicsOverflow) / extra, 0, 1)
+            exit: clamp((y - main - reading) / extra, 0, 1)
         };
     }
 
@@ -1533,6 +1588,7 @@ function initStories() {
         const split = storiesSplit(self);
         storiesProgress = split.main;
         storiesTopicsRead = split.topicsRead;
+        storiesLevelsRead = split.levelsRead;
         if (!storiesGalleryArmed && storiesScrolledIn(self) >= STORIES_GALLERY_SCROLL) {
             storiesGalleryArmed = true;
         }
@@ -2029,8 +2085,9 @@ function initMobileScrollDraw() {
         const trigger = ScrollTrigger.getAll().find(item => item.trigger === storiesScroll && !item.vars.endTrigger);
         const storyTravel = Math.max(0, storyRect.height - height);
         const totalTravel = trigger ? trigger.end - trigger.start : storyTravel;
-        const main = Math.max(height, totalTravel - height * 1.2 - storiesTopicsOverflow);
-        const exitStart = storyTop + main + storiesTopicsOverflow;
+        const reading = storiesTopicsOverflow + storiesLevelsOverflow;
+        const main = Math.max(height, totalTravel - height * 1.2 - reading);
+        const exitStart = storyTop + main + reading;
         shift = width / 2 - left - startPoint.x * scale;
         geometry = {
             top, scale, width, height, storyTop, storyTravel,
