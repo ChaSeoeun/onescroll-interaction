@@ -1,6 +1,30 @@
 gsap.registerPlugin(ScrollTrigger);
-// 주소창이 접히며 생기는 모바일 높이 변화는 고정 구간을 다시 시작하지 않는다.
-ScrollTrigger.config({ ignoreMobileResize: true });
+const isInAppBrowser = /KAKAOTALK/i.test(navigator.userAgent);
+const initialViewportHeight = Math.max(1, Math.min(window.innerHeight, document.documentElement.clientHeight || window.innerHeight));
+if (isInAppBrowser) {
+    document.documentElement.classList.add("is-inapp-browser");
+    const unit = `${initialViewportHeight / 100}px`;
+    document.documentElement.style.setProperty("--scroll-vh", unit);
+    document.documentElement.style.setProperty("--scroll-svh", unit);
+}
+// 인앱 툴바가 움직이는 동안에는 고정 구간을 해체하고 다시 측정하지 않는다.
+ScrollTrigger.config({
+    ignoreMobileResize: true,
+    autoRefreshEvents: isInAppBrowser ? "DOMContentLoaded,load" : "visibilitychange,DOMContentLoaded,load,resize"
+});
+
+function sceneViewportHeight() {
+    return isInAppBrowser ? initialViewportHeight : window.innerHeight;
+}
+
+if (isInAppBrowser) {
+    const resume = () => requestAnimationFrame(() => {
+        ScrollTrigger.update();
+        mobileScrollDraw?.schedule();
+    });
+    window.addEventListener("pageshow", resume);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) resume(); });
+}
 
 // 01. 공통 설정과 계산 함수
 // ---------------------------------------------------------------------------
@@ -185,7 +209,7 @@ function initHero() {
         const origin = preview.getBoundingClientRect();
         const screen = device.querySelector(".preview-device__screen").getBoundingClientRect();
         openingGeometry = {
-            full: { left: -origin.left, top: 0, width: document.documentElement.clientWidth, height: window.innerHeight },
+            full: { left: -origin.left, top: 0, width: document.documentElement.clientWidth, height: sceneViewportHeight() },
             target: { left: screen.left - origin.left, top: screen.top - origin.top, width: screen.width, height: screen.height }
         };
     }
@@ -559,7 +583,16 @@ function initInterviews() {
                 paint();
             });
         });
-        window.addEventListener("resize", paint);
+        let measuredWidth = window.innerWidth;
+        let resizeFrame = 0;
+        window.addEventListener("resize", () => {
+            if (measuredWidth === window.innerWidth) return;
+            measuredWidth = window.innerWidth;
+            if (!resizeFrame) resizeFrame = requestAnimationFrame(() => {
+                resizeFrame = 0;
+                paint();
+            });
+        });
         document.fonts?.ready.then(paint);
         paint();
     });
@@ -602,16 +635,24 @@ function initPrinciplesToggles() {
 // 실제 너비가 바뀐 경우에만 배치를 재구성하고 이전 스크롤 위치를 복원한다.
 function initResizeRestoration() {
     const resizeScrollKey = "onescroll-resize-y";
-    const savedResize = sessionStorage.getItem(resizeScrollKey);
-    if (savedResize) sessionStorage.removeItem(resizeScrollKey);
+    let savedResize = null;
+    try {
+        savedResize = sessionStorage.getItem(resizeScrollKey);
+        if (savedResize) sessionStorage.removeItem(resizeScrollKey);
+    } catch { /* 저장소를 제한하는 웹뷰에서도 나머지 인터랙션은 초기화한다. */ }
     const resizeWidth = window.innerWidth;
+    const breakpoints = [380, 400, 480, 599, 600, 700, 759, 800, 900, 1100, 1199];
+    const widthChanged = () => {
+        const width = window.innerWidth;
+        return Math.abs(width - resizeWidth) >= 8 || breakpoints.some(point => (width <= point) !== (resizeWidth <= point));
+    };
     const selectors = [...document.querySelectorAll('.section-nav a[href^="#"]')].map(link => link.hash);
     selectors.push(".scroll-draw-section", ".scroll-open");
     let ranges = [];
     let position = { y: window.scrollY };
     let resizeReloadTimer;
     const capturePosition = () => {
-        if (window.innerWidth !== resizeWidth) return;
+        if (widthChanged()) return;
         const y = window.scrollY;
         const current = ranges.find(range => y >= range.top && y < range.top + range.height);
         position = current
@@ -619,7 +660,7 @@ function initResizeRestoration() {
             : { y };
     };
     const measure = () => {
-        if (window.innerWidth !== resizeWidth) return;
+        if (widthChanged()) return;
         ranges = selectors.map(selector => {
             const target = document.querySelector(selector);
             if (!target) return { selector, top: Infinity, height: 0 };
@@ -652,13 +693,14 @@ function initResizeRestoration() {
     });
     window.addEventListener("resize", () => {
         clearTimeout(resizeReloadTimer);
-        if (window.innerWidth === resizeWidth) return;
+        if (!widthChanged()) return;
         resizeReloadTimer = setTimeout(() => {
             // 모바일 주소창·키보드로 높이만 달라질 때는 페이지를 재로딩하지 않는다.
-            if (window.innerWidth === resizeWidth) return;
-            sessionStorage.setItem(resizeScrollKey, JSON.stringify(position));
+            if (!widthChanged()) return;
+            try { sessionStorage.setItem(resizeScrollKey, JSON.stringify(position)); }
+            catch { /* 위치 저장이 불가능해도 새 폭에 맞는 배치는 재구성한다. */ }
             location.reload();
-        }, 250);
+        }, isInAppBrowser ? 700 : 250);
     });
     measure();
 }
@@ -713,6 +755,25 @@ function initStories() {
     const storiesTopicCovers = [...storiesTopics.querySelectorAll(".stories-topic-cover")];
     const storiesTopicReveals = [...storiesTopics.querySelectorAll(".stories-in")];
     let storiesThumbs = [];
+    let storiesPanelGeometry = null;
+    let storiesPanelState = null;
+    let storiesGalleryNear = false;
+    const loadStoriesThumbnails = () => {
+        storiesGalleryNear = true;
+        storiesThumbs.forEach(thumb => {
+            if (!thumb.getAttribute("src")) thumb.src = thumb.dataset.src;
+        });
+    };
+    const galleryObserver = new IntersectionObserver(entries => {
+        if (!entries.some(entry => entry.isIntersecting)) return;
+        loadStoriesThumbnails();
+        galleryObserver.disconnect();
+    }, { rootMargin: `${sceneViewportHeight() * 2}px 0px` });
+    galleryObserver.observe(storiesScroll);
+    ScrollTrigger.addEventListener("refresh", () => {
+        storiesPanelGeometry = null;
+        storiesPanelState = null;
+    });
     let storiesCast = [];
     let storiesTopicIndex = 0;
     let storiesTopicOffset = 0;
@@ -778,8 +839,10 @@ function initStories() {
 
     // 바깥 열일수록 크고 더 기울여 곡면처럼 보이게 한다. 같은 열은 같은 기울기라 서로 겹치지 않는다
     function layoutStoriesScreen() {
+        storiesPanelGeometry = null;
+        storiesPanelState = null;
         const vw = window.innerWidth;
-        const vh = window.innerHeight;
+        const vh = sceneViewportHeight();
         const gap = Math.max(8, vw * .006);
         const compact = window.matchMedia("(max-width: 1199px), (hover: none) and (pointer: coarse)").matches;
         // 주변을 채우는 곡면 배치는 유지하고, 작은 화면의 썸네일만 약 1.5배 키운다.
@@ -820,8 +883,11 @@ function initStories() {
                 const id = storiesIds[index % storiesIds.length];
                 thumb.className = "stories-thumb";
                 thumb.alt = "";
-                thumb.src = `https://img.littlefox.co.kr/static/contents/series/FS${String(id).padStart(4, "0")}/featured.jpg`;
-                thumb.dataset.src = thumb.src;
+                thumb.loading = "lazy";
+                thumb.decoding = "async";
+                thumb.fetchPriority = "low";
+                thumb.dataset.src = `https://img.littlefox.co.kr/static/contents/series/FS${String(id).padStart(4, "0")}/featured.jpg`;
+                if (storiesGalleryNear) thumb.src = thumb.dataset.src;
                 storiesGallery.append(thumb);
                 return thumb;
             });
@@ -862,7 +928,7 @@ function initStories() {
 
     function storiesChartCoverThumbs() {
         const vw = window.innerWidth;
-        const vh = window.innerHeight;
+        const vh = sceneViewportHeight();
         const halfW = (storiesChart.offsetWidth || Math.min(vw * .72, 1180)) / 2 + vw * .04;
         const halfH = Math.max(vh * .28, storiesChart.offsetHeight / 2 + vh * .04);
         return storiesThumbs.filter(thumb => {
@@ -873,10 +939,7 @@ function initStories() {
         });
     }
 
-    function storiesChartPassThumbs(chartY) {
-        const vw = window.innerWidth;
-        const halfW = (storiesChart.offsetWidth || Math.min(vw * .72, 1180)) / 2 + vw * .03;
-        const halfH = (storiesChart.offsetHeight || window.innerHeight * .34) / 2 + window.innerHeight * .05;
+    function storiesChartPassThumbs(chartY, halfW, halfH) {
         return storiesThumbs.filter(thumb => {
             const dx = Math.abs(Number(thumb.dataset.x));
             const dy = Math.abs(Number(thumb.dataset.y) - chartY);
@@ -898,7 +961,7 @@ function initStories() {
 
     function storiesLevelsCoverThumbs() {
         const vw = window.innerWidth;
-        const vh = window.innerHeight;
+        const vh = sceneViewportHeight();
         const halfW = Math.min(vw * .92, 1380) / 2 + vw * .02;
         const halfH = vh * .46;
         return storiesThumbs.filter(thumb => {
@@ -929,16 +992,37 @@ function initStories() {
 
     // 구간별 시작·끝: storiesChartT / storiesLevelsT / storiesTopicsT
     function paintStoriesPanels(chartT, levelsT, topicsT = 0, thumbs = true, exiting = false) {
-        const shift = stories.clientHeight || window.innerHeight;
+        if (!storiesPanelGeometry) {
+            const chartCover = new Set(storiesChartCoverThumbs());
+            const levelsCover = new Set(storiesLevelsCoverThumbs());
+            const vh = sceneViewportHeight();
+            const vw = window.innerWidth;
+            storiesPanelGeometry = {
+                shift: stories.clientHeight || vh,
+                chartCover, levelsCover,
+                fly: new Set(storiesSideFlyThumbs(chartCover, levelsCover)),
+                halfW: (storiesChart.offsetWidth || Math.min(vw * .72, 1180)) / 2 + vw * .03,
+                halfH: (storiesChart.offsetHeight || vh * .34) / 2 + vh * .05
+            };
+        }
+        const previous = storiesPanelState;
+        const unchanged = previous && previous.chartT === chartT && previous.levelsT === levelsT && previous.topicsT === topicsT
+            && previous.thumbs === thumbs && previous.exiting === exiting;
+        const shift = storiesPanelGeometry.shift;
         const travel = chartT + levelsT + topicsT;
         const chartY = (1 - travel) * shift;
         const levelsY = (1 - levelsT - topicsT) * shift;
         const topicsY = (1 - topicsT) * shift;
         const levelsAlign = storiesLevelsOverflow > 0 ? (storiesLevelsHeight - shift) / 2 + 16 : 0;
-        const chartCover = new Set(storiesChartCoverThumbs());
-        const chartPass = new Set(chartT > 0.02 ? storiesChartPassThumbs(chartY) : []);
-        const levelsCover = new Set(storiesLevelsCoverThumbs());
-        const fly = new Set(storiesSideFlyThumbs(chartCover, levelsCover));
+        storiesPanelState = { chartT, levelsT, topicsT, thumbs, exiting, levelsRead: storiesLevelsRead, topicsRead: storiesTopicsRead };
+        // 표와 주제를 읽는 동안에는 움직이는 본문만 갱신한다.
+        if (unchanged) {
+            if (previous.levelsRead !== storiesLevelsRead) gsap.set(storiesLevels, { y: levelsY + levelsAlign - storiesLevelsRead });
+            if (previous.topicsRead !== storiesTopicsRead) gsap.set(storiesTopics, { y: topicsY - storiesTopicsRead });
+            return;
+        }
+        const { chartCover, levelsCover, fly, halfW, halfH } = storiesPanelGeometry;
+        const chartPass = new Set(chartT > 0.02 ? storiesChartPassThumbs(chartY, halfW, halfH) : []);
         const clearT = Math.min(1, topicsT * 1.7);
         gsap.set(storiesCopy, { y: -travel * shift, opacity: 1 });
         gsap.set(storiesChart, {
@@ -959,12 +1043,14 @@ function initStories() {
             opacity: 1,
             visibility: levelsT > 0.001 && levelsY > -shift * 1.02 ? "visible" : "hidden"
         });
+        const topicsVisible = topicsT > 0.001;
         gsap.set(storiesTopics, {
             y: topicsY - storiesTopicsRead,
-            visibility: topicsT > 0.001 ? "visible" : "hidden"
+            visibility: topicsVisible ? "visible" : "hidden"
         });
         gsap.set(storiesTopicReveals, { opacity: 1, y: 0 });
-        const ready = topicsT > 0.98 && !exiting;
+        // 주제가 보이기 시작하면 위치가 정렬되기 전에도 스와이프와 클릭을 허용한다.
+        const ready = topicsVisible && !exiting;
         storiesTopics.classList.toggle("is-ready", ready);
         storiesTopics.setAttribute("aria-hidden", ready ? "false" : "true");
         const slots = topicsT > 0.001 && !compactTopics ? storiesEnsureCast() : [];
@@ -1000,7 +1086,7 @@ function initStories() {
                 const yDir = Math.sign(y) || -1;
                 gsap.set(thumb, {
                     x: x + dir * levelsT * window.innerWidth * .62,
-                    y: y + yDir * levelsT * window.innerHeight * .48,
+                    y: y + yDir * levelsT * sceneViewportHeight() * .48,
                     skewY: Number(thumb.dataset.skew) * (1 - levelsT),
                     rotation: dir * levelsT * 11,
                     opacity: 1 - clearT,
@@ -1042,8 +1128,8 @@ function initStories() {
         layoutStoriesScreen();
         gsap.killTweensOf([storiesCopy, storiesHint, storiesChart, storiesLevels, storiesTopics, ...storiesTopicReveals, ...storiesThumbs]);
         gsap.set(storiesCopy, { y: 0, scale: 1, opacity: 1 });
-        gsap.set(storiesChart, { opacity: 1, xPercent: -50, yPercent: -50, x: 0, y: window.innerHeight, scale: 1, visibility: "hidden" });
-        gsap.set(storiesLevels, { opacity: 1, xPercent: -50, yPercent: -50, x: 0, y: window.innerHeight, scale: 1, visibility: "hidden" });
+        gsap.set(storiesChart, { opacity: 1, xPercent: -50, yPercent: -50, x: 0, y: sceneViewportHeight(), scale: 1, visibility: "hidden" });
+        gsap.set(storiesLevels, { opacity: 1, xPercent: -50, yPercent: -50, x: 0, y: sceneViewportHeight(), scale: 1, visibility: "hidden" });
         gsap.set(storiesTopics, { visibility: "hidden" });
         gsap.set(storiesTopicReveals, { opacity: 0, y: 16 });
         storiesGallery.style.zIndex = "";
@@ -1513,12 +1599,12 @@ function initStories() {
     resetStories();
 
     if (compactTopics && !reduceMotion) {
-        let readableHeight = Math.min(stories.clientHeight, window.innerHeight);
+        let readableHeight = Math.min(stories.clientHeight, sceneViewportHeight());
         let measuredStageHeight = stories.clientHeight;
         let refreshFrame = 0;
         const measurePanels = (refresh = true) => {
             // 주소창이 다시 펼쳐져도 아래 버튼이 가려지지 않도록 작은 화면 높이를 유지한다.
-            readableHeight = Math.min(readableHeight, stories.clientHeight, window.innerHeight);
+            readableHeight = Math.min(readableHeight, stories.clientHeight, sceneViewportHeight());
             const overflow = Math.max(0, Math.ceil(storiesTopics.scrollHeight - readableHeight));
             storiesLevelsHeight = storiesLevels.offsetHeight;
             const levelsOverflow = Math.max(0, Math.ceil(storiesLevelsHeight + 32 - readableHeight));
@@ -1547,7 +1633,7 @@ function initStories() {
 
     function storiesSplit(self) {
         const total = self.end - self.start;
-        const height = compactTopics ? stories.clientHeight : window.innerHeight;
+        const height = compactTopics ? stories.clientHeight : sceneViewportHeight();
         const extra = height * 1.2;
         const reading = storiesTopicsOverflow + storiesLevelsOverflow;
         const main = Math.max(height, total - extra - reading);
@@ -1569,6 +1655,7 @@ function initStories() {
         if (exit <= 0) {
             gsap.set(storiesStage, { clearProps: "clipPath,opacity" });
             gsap.set(stories, { backgroundColor: "#fff" });
+            if (isInAppBrowser) storiesScroll.style.backgroundColor = "#fff";
             storiesStage.style.pointerEvents = "";
             return;
         }
@@ -1578,9 +1665,9 @@ function initStories() {
             clipPath: `circle(${radius}px at 50% 50%)`,
             opacity: iris >= 0.98 ? 0 : 1
         });
-        gsap.set(stories, {
-            backgroundColor: gsap.utils.interpolate("#ffffff", "#111111", ink)
-        });
+        const backgroundColor = gsap.utils.interpolate("#ffffff", "#111111", ink);
+        gsap.set(stories, { backgroundColor });
+        if (isInAppBrowser) storiesScroll.style.backgroundColor = backgroundColor;
         storiesStage.style.pointerEvents = "none";
     }
 
@@ -2319,14 +2406,32 @@ function chooseSong(index) {
     else ejectSong();
 }
 
+let songIntroMetrics = null;
+let songOpenLayout = null;
+const invalidateSongLayout = () => { songIntroMetrics = null; songOpenLayout = null; };
+ScrollTrigger.addEventListener("refresh", invalidateSongLayout);
+document.fonts?.ready.then(invalidateSongLayout);
+
+function songOpenBounds() {
+    if (!scrollOpen) return null;
+    if (!songOpenLayout) {
+        const rect = scrollOpen.getBoundingClientRect();
+        songOpenLayout = { top: rect.top + window.scrollY, height: rect.height };
+    }
+    const top = songOpenLayout.top - window.scrollY;
+    return { top, bottom: top + songOpenLayout.height, height: songOpenLayout.height };
+}
+
 function songIntroMaxScale(shrinkStart) {
     const heading = songIntroCopy?.querySelector("h2");
     if (!heading) return 1;
-    const current = parseFloat(getComputedStyle(songIntroCopy).getPropertyValue("--song-title-scale")) || 1;
-    const baseWidth = heading.getBoundingClientRect().width / current;
+    if (!songIntroMetrics) {
+        const current = parseFloat(getComputedStyle(songIntroCopy).getPropertyValue("--song-title-scale")) || 1;
+        const bounds = songIntroCopy.getBoundingClientRect();
+        songIntroMetrics = { baseWidth: heading.getBoundingClientRect().width / current, center: bounds.left + bounds.width / 2 };
+    }
+    const { baseWidth, center } = songIntroMetrics;
     const viewportWidth = document.documentElement.clientWidth;
-    const bounds = songIntroCopy.getBoundingClientRect();
-    const center = bounds.left + bounds.width / 2;
     const circleRadius = lerp(6, Math.hypot(window.innerWidth, window.innerHeight) * 0.54, shrinkStart);
     const available = Math.min(viewportWidth * 0.92, 2 * Math.min(center - 16, viewportWidth - center - 16), circleRadius * 2 - 32);
     return Math.max(0.01, (available - 2) / Math.max(1, baseWidth));
@@ -2334,9 +2439,9 @@ function songIntroMaxScale(shrinkStart) {
 
 function placeSongIntroScale() {
     if (!songIntroCopy || !songIntro) return;
-    const open = scrollOpen ? scrollOpen.getBoundingClientRect() : null;
+    const open = songOpenBounds();
     const openTop = open ? open.top + window.scrollY : 0;
-    const travel = scrollOpen ? Math.max(1, scrollOpen.offsetHeight - window.innerHeight) : 1;
+    const travel = open ? Math.max(1, open.height - window.innerHeight) : 1;
     const bloomT = open ? clamp((window.scrollY - openTop) / travel, 0, 1) : 1;
     const shrinkStart = 0.46;
     let t = clamp((bloomT - shrinkStart) / (1 - shrinkStart), 0, 1);
@@ -2355,9 +2460,9 @@ function placeSongIntroScale() {
 // 흰 원이 커지는 동안 제목을 body로 옮긴다. 부모의 잘림·고정 좌표 간섭을 피한 뒤 복원.
 function paintSong() {
     if (!songScroll || !songIntro || !songPlayer || reduceMotion) return;
-    const open = scrollOpen ? scrollOpen.getBoundingClientRect() : null;
+    const open = songOpenBounds();
     const openTop = open ? open.top + window.scrollY : 0;
-    const travel = scrollOpen ? Math.max(1, scrollOpen.offsetHeight - window.innerHeight) : 1;
+    const travel = open ? Math.max(1, open.height - window.innerHeight) : 1;
     const bloomT = open ? clamp((window.scrollY - openTop) / travel, 0, 1) : 0;
     const dotX = scrollDot ? Number(gsap.getProperty(scrollDot, "x")) : 0;
     const dotY = scrollDot ? Number(gsap.getProperty(scrollDot, "y")) : 0;
@@ -2371,7 +2476,10 @@ function paintSong() {
             songIntroHold.style.height = `${songIntro.getBoundingClientRect().height}px`;
             songIntroPin.insertBefore(songIntroHold, songIntro);
         }
-        if (songIntro.parentElement !== document.body) document.body.appendChild(songIntro);
+        if (songIntro.parentElement !== document.body) {
+            document.body.appendChild(songIntro);
+            songIntroMetrics = null;
+        }
         songIntro.classList.add("is-cover");
         gsap.set(songIntro, {
             xPercent: -50,
@@ -2387,12 +2495,14 @@ function paintSong() {
         songIntroPin.insertBefore(songIntro, songIntroHold);
         songIntroHold.remove();
         songIntroHold = null;
+        songIntroMetrics = null;
     } else if (songIntroPin && songIntro.parentElement !== songIntroPin) {
         songIntroPin.appendChild(songIntro);
     }
     if (scrollDot && open && open.bottom <= 0) hideScrollExit();
     if (songIntro.classList.contains("is-cover")) {
         songIntro.classList.remove("is-cover");
+        songIntroMetrics = null;
         gsap.set(songIntro, { clearProps: "transform,clipPath,opacity" });
     }
     placeSongIntroScale();
@@ -2472,7 +2582,7 @@ function initSongMix() {
             scrub: true,
             invalidateOnRefresh: true,
             onRefreshInit: updateExpandedLift,
-            snap: {
+            snap: isInAppBrowser ? false : {
                 snapTo: progress => {
                     // 아래로 스크롤할 때만 두 지점에 스냅한다.
                     if (timeline.scrollTrigger.direction < 0) return progress;
@@ -2556,34 +2666,22 @@ function initSongIntroFold() {
 function initClassReveal() {
     const section = document.querySelector(".class-section");
     if (!section) return;
-    const blocks = [...section.querySelectorAll(".class-intro, .class-section-heading, .class-steps")];
-    let queued = false;
     section.classList.add("is-scroll-reveal");
-
-    const paint = () => {
-        queued = false;
-        const viewportHeight = window.innerHeight;
-        blocks.forEach(block => {
-            // 등장 효과의 translateY를 제외한 레이아웃 좌표로 진입을 판단한다.
-            const top = block.offsetParent.getBoundingClientRect().top + block.offsetTop;
-            const revealPoint = block.matches(".class-steps")
-                ? top + Math.min(block.offsetHeight, viewportHeight) / 3
-                : top + Math.min(block.offsetHeight, viewportHeight);
-            block.classList.toggle("is-visible", revealPoint <= viewportHeight);
+    section.querySelectorAll(".class-intro, .class-section-heading, .class-steps").forEach(block => {
+        const sync = self => block.classList.toggle("is-visible", window.scrollY >= self.start);
+        ScrollTrigger.create({
+            trigger: block.offsetParent,
+            start: () => {
+                const height = Math.min(block.offsetHeight, sceneViewportHeight());
+                const reveal = block.offsetTop + height * (block.matches(".class-steps") ? 1 / 3 : 1);
+                return `top+=${reveal} bottom`;
+            },
+            end: "max",
+            onEnter: sync,
+            onLeaveBack: sync,
+            onRefresh: sync
         });
-    };
-    const queuePaint = () => {
-        if (queued) return;
-        queued = true;
-        requestAnimationFrame(paint);
-    };
-
-    window.addEventListener("scroll", queuePaint, { passive: true });
-    window.addEventListener("resize", queuePaint);
-    window.addEventListener("load", queuePaint);
-    window.addEventListener("pageshow", queuePaint);
-    if (document.fonts) document.fonts.ready.then(queuePaint);
-    paint();
+    });
 }
 
 function initClassContentReveal() {
@@ -2773,6 +2871,8 @@ function initMotivationEvents() {
     const cards = [...section.querySelectorAll(".events-card")];
     const links = [...section.querySelectorAll(".events-nav a")];
     const navigation = section.querySelector(".events-navigation");
+    let cardTops = [];
+    let navigationHeight = 0;
     let activeIndex = -1;
     const activate = index => {
         if (index === activeIndex) return;
@@ -2784,16 +2884,18 @@ function initMotivationEvents() {
     };
     const updateCurrent = () => {
         // 제목이 고정 메뉴 아래에 도착하면 현재 항목을 바꾼다.
-        const line = navigation.offsetHeight + 25;
+        const line = window.scrollY + navigationHeight + 25;
         let index = 0;
-        cards.forEach((card, cardIndex) => {
-            if (card.getBoundingClientRect().top <= line) index = cardIndex;
+        cardTops.forEach((top, cardIndex) => {
+            if (top <= line) index = cardIndex;
         });
         activate(index);
     };
     const refreshNavigation = () => {
         // 두 줄 메뉴의 높이도 링크 이동 여백에 반영한다.
-        section.style.setProperty("--events-nav-height", `${navigation.offsetHeight}px`);
+        navigationHeight = navigation.offsetHeight;
+        section.style.setProperty("--events-nav-height", `${navigationHeight}px`);
+        cardTops = cards.map(card => card.getBoundingClientRect().top + window.scrollY);
         updateCurrent();
     };
     refreshNavigation();
@@ -2920,12 +3022,15 @@ function initAwardsIntro(section) {
     // SVG에 배치된 24개 썸네일을 원본 목록으로 사용한다. 각 열은 네 프레임을 재활용한다.
     const thumbnails = [...new Set(frames.flat().map(image => image.getAttribute("href")))];
     const reelState = { frame: 0 };
+    const reelFrames = [];
     const renderReels = () => {
         reels.forEach((reel, column) => {
             const position = reelState.frame * (1 + column * 0.045) + column * 0.17;
             const frame = Math.floor(position);
             const offset = (position - frame) * 160;
             reel.setAttribute("transform", `translate(0 ${-offset})`);
+            if (reelFrames[column] === frame) return;
+            reelFrames[column] = frame;
             frames[column].forEach((image, row) => {
                 const source = thumbnails[(frame + column * 4 + row) % thumbnails.length];
                 if (image.getAttribute("href") !== source) image.setAttribute("href", source);
@@ -2967,6 +3072,8 @@ function initAwards() {
     const rail = section.querySelector(".awards-rail");
     const year = section.querySelector(".awards-current-year");
     const compact = window.matchMedia("(max-width: 900px)");
+    let chapterBounds = [];
+    let railHeight = 0;
     let activeIndex = -1;
 
     const activate = index => {
@@ -2988,19 +3095,24 @@ function initAwards() {
         }
     };
     const updateCurrent = () => {
-        const line = Math.max(compact.matches ? rail.offsetHeight + 25 : 0, Math.min(window.innerHeight * 0.35, 320));
+        const line = window.scrollY + Math.max(compact.matches ? railHeight + 25 : 0, Math.min(window.innerHeight * 0.35, 320));
         let current = 0;
-        chapters.forEach((chapter, index) => {
-            if (chapter.getBoundingClientRect().top <= line) current = index;
+        chapterBounds.forEach((bounds, index) => {
+            if (bounds.top <= line) current = index;
         });
         // 하단 여백이 없어도 마지막 수상 기록이 모두 보이면 마지막 연도를 선택한다.
-        if (chapters[chapters.length - 1].getBoundingClientRect().bottom <= window.innerHeight + 1) {
+        if (chapterBounds[chapterBounds.length - 1]?.bottom <= window.scrollY + window.innerHeight + 1) {
             current = chapters.length - 1;
         }
         activate(current);
     };
     const refresh = () => {
-        section.style.setProperty("--awards-nav-height", `${rail.offsetHeight}px`);
+        railHeight = rail.offsetHeight;
+        section.style.setProperty("--awards-nav-height", `${railHeight}px`);
+        chapterBounds = chapters.map(chapter => {
+            const rect = chapter.getBoundingClientRect();
+            return { top: rect.top + window.scrollY, bottom: rect.bottom + window.scrollY };
+        });
         updateCurrent();
     };
     refresh();

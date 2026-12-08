@@ -33,6 +33,15 @@ body {
     padding: 0 var(--page-pad);
 }
 
+/* 인앱 브라우저의 툴바 높이 변화는 문서 안의 스크롤 장면 높이에 반영하지 않는다. */
+.is-inapp-browser .principles__sticky {
+    min-height: calc(100 * var(--scroll-vh));
+}
+
+.is-inapp-browser .stories-thumb {
+    box-shadow: none;
+}
+
 img {
     display: block;
     user-select: none;
@@ -56,7 +65,7 @@ img {
     position: relative;
     order: 0;
     width: 128px;
-    max-height: calc(100svh - 32px);
+    max-height: calc(calc(100 * var(--scroll-svh)) - 32px);
     padding: 12px 8px;
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -174,7 +183,7 @@ img {
     .section-nav__panel {
         display: none;
         width: 184px;
-        max-height: min(65svh, 560px);
+        max-height: min(calc(65 * var(--scroll-svh)), 560px);
         padding: 14px 10px;
     }
 
@@ -219,7 +228,7 @@ img {
 }
 
 .story__spacer {
-    height: 140vh;
+    height: calc(140 * var(--scroll-vh));
 }
 
 .story__copy,
@@ -227,7 +236,7 @@ img {
     display: flex;
     flex-direction: column;
     justify-content: center;
-    min-height: 100vh;
+    min-height: calc(100 * var(--scroll-vh));
 }
 
 .copy__eyebrow {
@@ -267,8 +276,8 @@ img {
     display: grid;
     grid-template-rows: minmax(0, 1fr) 92px 40px;
     gap: 8px;
-    height: 100vh;
-    padding-block: clamp(20px, 4vh, 48px);
+    height: calc(100 * var(--scroll-vh));
+    padding-block: clamp(20px, calc(4 * var(--scroll-vh)), 48px);
     grid-column: 2;
     grid-row: 1;
     min-width: 0;
@@ -289,7 +298,7 @@ img {
     top: 50%;
     left: 50%;
     width: 100vw;
-    height: 100vh;
+    height: calc(100 * var(--scroll-vh));
     container-type: size;
     overflow: hidden;
     transform: translate(-50%, -50%);
@@ -835,7 +844,7 @@ img {
 
 @media (max-width: 1199px), (hover: none) and (pointer: coarse) {
     .story {
-        --hero-preview-height: max(220px, 52svh);
+        --hero-preview-height: max(220px, calc(52 * var(--scroll-svh)));
     }
 
     .story__layout {
@@ -856,7 +865,7 @@ img {
 
     .story__copy {
         justify-content: flex-start;
-        min-height: 100svh;
+        min-height: calc(100 * var(--scroll-svh));
         padding-top: calc(var(--hero-preview-height) + var(--section-padding));
     }
 
@@ -916,7 +925,7 @@ img {
 
     .story__statement {
         justify-content: flex-start;
-        min-height: calc(100svh - var(--hero-preview-height));
+        min-height: calc(calc(100 * var(--scroll-svh)) - var(--hero-preview-height));
     }
 }
 
@@ -980,7 +989,7 @@ img {
     display: flex;
     flex-direction: column;
     justify-content: center;
-    min-height: 100vh;
+    min-height: calc(100 * var(--scroll-vh));
     min-height: 100dvh;
 }
 
@@ -1877,7 +1886,7 @@ img {
 /* ===== 05. 동화 갤러리와 학습 구성 ===== */
 .stories-scroll {
     /* 기본 640vh에 단계표·주제의 넘치는 높이를 더한다. 마지막 120vh는 원 전환 구간. */
-    height: calc(640vh + var(--stories-levels-overflow, 0px) + var(--stories-topics-overflow, 0px));
+    height: calc(calc(640 * var(--scroll-vh)) + var(--stories-levels-overflow, 0px) + var(--stories-topics-overflow, 0px));
     width: 100vw;
     margin-left: calc(50% - 50vw);
 }
@@ -1885,7 +1894,7 @@ img {
 .stories {
     position: sticky;
     top: 0;
-    height: 100vh;
+    height: calc(100 * var(--scroll-vh));
     width: 100vw;
     z-index: 5;
     display: flex;
@@ -1922,7 +1931,7 @@ img {
 }
 
 .stories .stories-title h2 {
-    margin-top: 1vh;
+    margin-top: calc(1 * var(--scroll-vh));
     font-size: clamp(76px, 10vw, 190px);
     line-height: .9;
     letter-spacing: -.075em;
@@ -1931,7 +1940,7 @@ img {
 
 .stories .stories-title > span {
     display: block;
-    margin-top: 3vh;
+    margin-top: calc(3 * var(--scroll-vh));
     font-size: clamp(12px, .85vw, 17px);
     color: #788397;
 }
@@ -1971,7 +1980,7 @@ img {
     width: min(72vw, 1180px);
     display: flex;
     flex-direction: column;
-    gap: 2.4vh;
+    gap: calc(2.4 * var(--scroll-vh));
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
@@ -2002,7 +2011,7 @@ img {
 }
 
 .stories-bar {
-    height: clamp(58px, 7.2vh, 92px);
+    height: clamp(58px, calc(7.2 * var(--scroll-vh)), 92px);
 }
 
 .stories-seg,
@@ -2123,16 +2132,16 @@ img {
     width: min(1380px, calc(100% - var(--page-pad) * 2));
     height: fit-content;
     margin: 0;
-    padding: 2.8vh 1.8vw 2.2vh;
+    padding: calc(2.8 * var(--scroll-vh)) 1.8vw calc(2.2 * var(--scroll-vh));
     border-radius: 22px;
     background: #f4f7fc;
-    box-shadow: 0 1.2vh 3vh rgba(40, 60, 110, .08);
+    box-shadow: 0 calc(1.2 * var(--scroll-vh)) calc(3 * var(--scroll-vh)) rgba(40, 60, 110, .08);
     visibility: hidden;
     pointer-events: none;
 }
 
 .stories-levels h3 {
-    margin: 0 0 1.6vh;
+    margin: 0 0 calc(1.6 * var(--scroll-vh));
     font-weight: var(--font-weight-extrabold);
     letter-spacing: var(--tracking-title);
     text-align: center;
@@ -2153,7 +2162,7 @@ img {
 
 .stories-levels th,
 .stories-levels td {
-    padding: 1.15vh .55vw;
+    padding: calc(1.15 * var(--scroll-vh)) .55vw;
     border-bottom: 1px solid #e6ebf2;
     border-right: 1px solid #eef2f7;
     line-height: var(--line-height-subtitle);
@@ -2178,7 +2187,7 @@ img {
 }
 
 .stories-levels ul {
-    margin: 1.3vh 0 0;
+    margin: calc(1.3 * var(--scroll-vh)) 0 0;
     padding: 0;
     list-style: none;
     color: #5c677c;
@@ -2198,7 +2207,7 @@ img {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 2vh;
+    gap: calc(2 * var(--scroll-vh));
     padding-inline: 2.2vw;
     background: transparent;
     opacity: 1;
@@ -2225,7 +2234,7 @@ img {
 }
 
 .stories-topics-head p {
-    margin: 0 0 .6vh;
+    margin: 0 0 calc(.6 * var(--scroll-vh));
     color: var(--color-blue);
     font-size: 1.35vw;
     font-weight: var(--font-weight-bold);
@@ -2243,7 +2252,7 @@ img {
 .stories-topics-chips {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: .9vh .55vw;
+    gap: calc(.9 * var(--scroll-vh)) .55vw;
 }
 
 .stories-topics-chips button {
@@ -2251,7 +2260,7 @@ img {
     border-radius: .7vw;
     background: #f3f5f8;
     color: #2c3444;
-    padding: 1.55vh .3vw;
+    padding: calc(1.55 * var(--scroll-vh)) .3vw;
     font-size: 1.15vw;
     font-weight: var(--font-weight-bold);
     letter-spacing: var(--tracking-title);
@@ -2288,7 +2297,7 @@ img {
     display: flex;
     align-items: flex-end;
     gap: .08em;
-    margin: .2vh 0 1.3vh;
+    margin: calc(.2 * var(--scroll-vh)) 0 calc(1.3 * var(--scroll-vh));
     color: var(--color-blue);
     line-height: .85;
 }
@@ -2319,7 +2328,7 @@ img {
     position: relative;
     min-width: 0;
     margin-right: -2.2vw;
-    padding-top: 4.6vh;
+    padding-top: calc(4.6 * var(--scroll-vh));
 }
 
 .stories-topics-nav {
@@ -2368,7 +2377,7 @@ img {
 
 .stories-topics-slot p {
     display: -webkit-box;
-    margin: 1.15vh 0 0;
+    margin: calc(1.15 * var(--scroll-vh)) 0 0;
     min-height: 2.6em;
     overflow: hidden;
     color: #1b212d;
@@ -2654,7 +2663,7 @@ img {
     display: flex;
     justify-content: center;
     background: var(--color-dark);
-    padding: 8vh 0 36vh;
+    padding: calc(8 * var(--scroll-vh)) 0 calc(36 * var(--scroll-vh));
 }
 
 /* 배경 경계의 소수점 픽셀 틈을 덮되 SVG와 스크롤 좌표는 유지한다. */
@@ -2721,7 +2730,7 @@ img {
     position: relative;
     z-index: 8;
     width: 100vw;
-    height: 210vh;
+    height: calc(210 * var(--scroll-vh));
     margin-left: calc(50% - 50vw);
     background: var(--color-dark);
 }
@@ -2761,7 +2770,7 @@ img {
 .song-intro-pin {
     position: relative;
     width: 100%;
-    height: 160vh;
+    height: calc(160 * var(--scroll-vh));
 }
 
 .song-intro {
@@ -2772,7 +2781,7 @@ img {
     align-items: center;
     justify-content: center;
     width: min(820px, 84vw);
-    height: 100vh;
+    height: calc(100 * var(--scroll-vh));
     margin: 0 auto;
     color: #1c1917;
     text-align: center;
@@ -2816,7 +2825,7 @@ img {
 .song-intro h2 {
     width: max-content;
     max-width: none;
-    margin: 1.2vh 0 0;
+    margin: calc(1.2 * var(--scroll-vh)) 0 0;
     font-weight: var(--font-weight-black);
     line-height: 1.16;
     letter-spacing: -0.055em;
@@ -2849,7 +2858,7 @@ img {
 }
 
 .song-stage.is-song-handoff .song-content-pin {
-    margin-top: -75vh;
+    margin-top: calc(-75 * var(--scroll-vh));
 }
 
 .song-stage.is-song-handoff .song-intro {
@@ -2950,16 +2959,16 @@ img {
 
     .song-content.is-two-stop .song-player {
         row-gap: 24px;
-        margin-top: clamp(24px, 3vh, 36px);
-        padding-top: clamp(24px, 3vh, 36px);
+        margin-top: clamp(24px, calc(3 * var(--scroll-vh)), 36px);
+        padding-top: clamp(24px, calc(3 * var(--scroll-vh)), 36px);
     }
 
     .song-content.is-two-stop .song-topics {
-        height: clamp(220px, 28vh, 320px);
+        height: clamp(220px, calc(28 * var(--scroll-vh)), 320px);
     }
 
     .song-content.is-two-stop .song-deck {
-        --sleeve: min(280px, 21vw, 28vh);
+        --sleeve: min(280px, 21vw, calc(28 * var(--scroll-vh)));
     }
 
     .song-content.is-two-stop .song-notes {
@@ -3160,7 +3169,7 @@ img {
     display: flex;
     flex-direction: column;
     gap: 12px;
-    height: clamp(250px, 38vh, 400px);
+    height: clamp(250px, calc(38 * var(--scroll-vh)), 400px);
     padding: 6px 10px 6px 4px;
     overflow-y: auto;
     overscroll-behavior-y: contain;
@@ -3201,7 +3210,7 @@ img {
     flex: none;
     gap: clamp(10px, 1vw, 16px);
     width: 100%;
-    min-height: clamp(80px, 10vh, 104px);
+    min-height: clamp(80px, calc(10 * var(--scroll-vh)), 104px);
     padding: 14px clamp(12px, 1.25vw, 20px);
     border: 1px solid rgba(40, 28, 16, .08);
     border-radius: 16px;
@@ -3955,7 +3964,7 @@ html.class-video-open {
 
 .class-video-dialog {
     width: min(1000px, 94vw);
-    max-height: 92vh;
+    max-height: min(calc(92 * var(--scroll-vh)), calc(100dvh - 32px));
     padding: 0;
     border: 0;
     border-radius: 18px;
@@ -3999,7 +4008,7 @@ html.class-video-open {
 .class-video-dialog video {
     display: block;
     width: 100%;
-    max-height: 68vh;
+    max-height: calc(68 * var(--scroll-vh));
     aspect-ratio: 16 / 9;
     background: var(--color-dark);
 }
@@ -5247,7 +5256,7 @@ html.class-video-open {
     display: block;
     position: relative;
     width: 100vw;
-    height: 220svh;
+    height: calc(220 * var(--scroll-svh));
     margin-top: calc(-1 * var(--section-padding));
     margin-left: calc(50% - 50vw);
     pointer-events: none;
@@ -5256,7 +5265,7 @@ html.class-video-open {
 .awards-cinematic-stage {
     position: sticky;
     top: 0;
-    height: 100svh;
+    height: calc(100 * var(--scroll-svh));
     overflow: hidden;
     background: var(--awards-bg);
 }
@@ -5919,8 +5928,8 @@ html.awards-image-open {
 
     .song-stage {
         position: relative;
-        gap: 8vh;
-        padding: 12vh 0;
+        gap: calc(8 * var(--scroll-vh));
+        padding: calc(12 * var(--scroll-vh)) 0;
     }
 
     .song-intro-pin {
