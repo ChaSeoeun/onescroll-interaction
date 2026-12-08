@@ -2488,6 +2488,24 @@ img {
     overflow: visible;
 }
 
+/* 모바일 드로잉의 연결선과 점도 그림과 같은 문서 좌표로 스크롤한다. */
+.has-mobile-scroll-draw .scroll-draw-section {
+    z-index: 8;
+}
+
+.has-mobile-scroll-draw .scroll-open {
+    z-index: 7;
+}
+
+.has-mobile-scroll-draw :is(.scroll-draw__stem, .scroll-exit, .scroll-exit__stem) {
+    display: none;
+}
+
+.scroll-draw__mobile-line,
+.scroll-draw__mobile-dot {
+    pointer-events: none;
+}
+
 .scroll-draw__stem {
     position: fixed;
     top: 0;

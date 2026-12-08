@@ -1389,8 +1389,9 @@ function initStories() {
 
     function storiesSplit(self) {
         const total = self.end - self.start;
-        const extra = window.innerHeight * 1.2;
-        const main = Math.max(window.innerHeight, total - extra);
+        const height = compactTopics ? stories.clientHeight : window.innerHeight;
+        const extra = height * 1.2;
+        const main = Math.max(height, total - extra);
         const y = self.progress * total;
         return {
             main: clamp(y / main, 0, 1),
@@ -1458,10 +1459,14 @@ let scrollDrawActive = false;
 let scrollDrawProgress = 0;
 let scrollDrawHold = 0;
 let scrollDrawMeasuring = false;
+const compactScrollDraw = window.matchMedia("(max-width: 1199px), (hover: none) and (pointer: coarse)").matches;
+let mobileScrollDraw = null;
+let scrollDrawLengthCache = null;
 const scrollDot = document.querySelector(".scroll-draw__dot");
 let scrollDotRadius = 6;
 
 function setScrollDotRadius(radius = 6) {
+    if (scrollDotRadius === radius) return;
     scrollDotRadius = radius;
     // Draw at the final size instead of magnifying a tiny composited bitmap.
     if (scrollDot) scrollDot.style.setProperty("--scroll-dot-radius", `${radius}px`);
@@ -1475,9 +1480,11 @@ const scrollExitStem = document.querySelector(".scroll-exit__stem");
 const scrollOpen = document.querySelector(".scroll-open");
 
 function scrollDrawLengths() {
+    if (scrollDrawLengthCache) return scrollDrawLengthCache;
     const noteLen = scrollDrawPath ? scrollDrawPath.getTotalLength() : 0;
     const lpLen = scrollLpPath ? scrollLpPath.getTotalLength() : 0;
-    return { noteLen, lpLen, total: noteLen + lpLen || 1 };
+    scrollDrawLengthCache = { noteLen, lpLen, total: noteLen + lpLen || 1 };
+    return scrollDrawLengthCache;
 }
 
 // 마스크와 LP 경로의 길이를 연결한다. getScreenCTM에 LP의 translate가 포함된다.
@@ -1555,6 +1562,10 @@ function updateRecordHold() {
 }
 
 function paintScrollConnector() {
+    if (compactScrollDraw) {
+        mobileScrollDraw?.schedule();
+        return;
+    }
     if (!scrollStem || !scrollDrawPath || !stories || reduceMotion) return;
     updateRecordHold();
     alignScrollDraw();
@@ -1580,6 +1591,10 @@ function paintScrollConnector() {
 }
 
 function placeScrollDotFromExit(exit) {
+    if (compactScrollDraw) {
+        mobileScrollDraw?.schedule();
+        return;
+    }
     if (!scrollDot || scrollDrawActive || connectorGrow() > 0) return;
     setScrollDotRadius();
     const iris = clamp(exit / STORIES_IRIS_END, 0, 1);
@@ -1705,8 +1720,157 @@ function paintScrollExit() {
 
 function setDrawOffset(path, offset) {
     if (!path) return;
+    if (path.getAttribute("stroke-dashoffset") === offset) return;
     path.style.strokeDashoffset = offset;
     path.setAttribute("stroke-dashoffset", offset);
+}
+
+// 모바일 관성 스크롤에서도 선과 점은 같은 SVG 좌표와 변환을 공유한다.
+// 화면 고정 점은 마지막 흰 원 전환에만 사용한다.
+function initMobileScrollDraw() {
+    const ns = "http://www.w3.org/2000/svg";
+    const make = (tag, attributes) => {
+        const element = document.createElementNS(ns, tag);
+        element.setAttribute("opacity", "0");
+        Object.entries(attributes).forEach(([name, value]) => element.setAttribute(name, value));
+        scrollDrawSvg.appendChild(element);
+        return element;
+    };
+    const startPoint = scrollDrawPath.getPointAtLength(0);
+    const { noteLen, lpLen, total } = scrollDrawLengths();
+    const noteShare = noteLen / total;
+    const lpOffset = scrollLpPath?.transform.baseVal.consolidate()?.matrix;
+    const pointAt = progress => {
+        const distance = total * clamp(progress, 0, 1);
+        if (!scrollLpPath || distance <= noteLen) {
+            return scrollDrawPath.getPointAtLength(Math.min(noteLen, distance));
+        }
+        const point = scrollLpPath.getPointAtLength(Math.min(lpLen, distance - noteLen));
+        return lpOffset ? point.matrixTransform(lpOffset) : point;
+    };
+    const endPoint = pointAt(1);
+    const connector = make("line", { class: "scroll-draw__mobile-line", x1: startPoint.x, x2: startPoint.x, stroke: "#fff", "stroke-width": 2.5 });
+    const exit = make("line", { class: "scroll-draw__mobile-line", x1: endPoint.x, x2: endPoint.x, y1: endPoint.y, "stroke-width": 2.5, stroke: "#fff" });
+    const dot = make("circle", { class: "scroll-draw__mobile-dot", r: 6, fill: "#fff" });
+    document.documentElement.classList.add("has-mobile-scroll-draw");
+    let geometry;
+    let frame = 0;
+    let shift = 0;
+    let hold = 0;
+    let wasVisible = false;
+
+    const set = (element, name, value) => {
+        const next = String(value);
+        if (element.getAttribute(name) !== next) element.setAttribute(name, next);
+    };
+    const paint = () => {
+        frame = 0;
+        if (!geometry) return;
+        const g = geometry;
+        const scroll = window.scrollY;
+        const visibleHeight = window.innerHeight;
+        if (scroll < g.exitStart - g.height || scroll > g.openTop + g.openHeight + g.height) {
+            if (wasVisible) {
+                set(connector, "opacity", 0);
+                set(exit, "opacity", 0);
+                set(dot, "opacity", 0);
+                gsap.set(scrollDot, { opacity: 0 });
+                setScrollDotRadius();
+                paintSong();
+                wasVisible = false;
+            }
+            return;
+        }
+        wasVisible = true;
+        const progress = clamp((scroll - g.drawStart) / (g.drawEnd - g.drawStart), 0, 1);
+        scrollDrawProgress = progress;
+        scrollDrawActive = progress > 0 && progress < 1;
+
+        // 저장한 문서 좌표로 계산해 스타일 변경 직후 레이아웃을 다시 읽지 않는다.
+        const holdStart = noteShare + (1 - noteShare) * 0.56;
+        const holdEnd = noteShare + (1 - noteShare) * 0.95;
+        const holdProgress = clamp(progress, holdStart, holdEnd);
+        const holdScroll = lerp(g.drawStart, g.drawEnd, holdProgress);
+        hold = progress < holdStart ? 0 : Math.max(0, g.height * 0.5 - (g.top - holdScroll + 2072 * g.scale));
+        scrollDrawHold = hold;
+        const transform = `translate(${shift}px, ${hold}px)`;
+        if (scrollDrawSvg.style.transform !== transform) scrollDrawSvg.style.transform = transform;
+
+        setDrawOffset(scrollDrawPath, String(1 - clamp(progress / noteShare, 0, 1)));
+        setDrawOffset(scrollLpPath, String(1 - clamp((progress - noteShare) / (1 - noteShare), 0, 1)));
+
+        const origin = g.storyTop + clamp(scroll - g.storyTop, 0, g.storyTravel) + g.height / 2;
+        const grow = clamp((scroll - g.growStart) / Math.max(1, g.drawStart - g.growStart), 0, 1);
+        const localY = pageY => (pageY - g.top - hold) / g.scale;
+        const connectorTip = lerp(origin, g.top + hold + startPoint.y * g.scale, grow);
+        set(connector, "y1", localY(origin));
+        set(connector, "y2", localY(connectorTip));
+        set(connector, "opacity", grow > 0 ? 1 : 0);
+
+        const pageEnd = g.top + hold + endPoint.y * g.scale;
+        const available = Math.max(g.height * 0.34, g.openTop - g.drawEnd);
+        const drawScroll = Math.min(g.height * 0.16, available * 0.42);
+        const drop = Math.max(g.height * 0.28, g.height * 0.36 - (pageEnd - g.drawEnd) + drawScroll);
+        const arrive = pageEnd + drop;
+        const drawT = clamp((scroll - g.drawEnd) / drawScroll, 0, 1);
+        const straightT = clamp((scroll - g.drawEnd - drawScroll) / Math.max(1, available - drawScroll), 0, 1);
+        const exitTip = drawT < 1 ? lerp(pageEnd, arrive, drawT) : lerp(arrive, g.openTop + visibleHeight / 2, straightT);
+        const bloom = progress === 1 && scroll >= g.openTop && scroll < g.openTop + g.openHeight && straightT === 1;
+        const bloomT = clamp((scroll - g.openTop) / Math.max(1, g.openHeight - visibleHeight), 0, 1);
+        set(exit, "y2", localY(exitTip));
+        set(exit, "opacity", progress === 1 && bloomT <= 0.96 ? 1 : 0);
+
+        let point;
+        if (progress > 0 && progress < 1) point = pointAt(progress);
+        else if (progress === 1) point = { x: endPoint.x, y: localY(exitTip) };
+        else point = { x: startPoint.x, y: localY(connectorTip) };
+        const iris = clamp((scroll - g.exitStart) / (g.height * 1.2 * STORIES_IRIS_END), 0, 1);
+        set(dot, "cx", point.x);
+        set(dot, "cy", point.y);
+        set(dot, "r", 6 / g.scale);
+        set(dot, "opacity", !bloom && iris >= 0.92 && scroll < g.openTop ? 1 : 0);
+
+        setScrollDotRadius(bloom ? lerp(6, Math.hypot(window.innerWidth, visibleHeight) * 0.54, bloomT) : 6);
+        gsap.set(scrollDot, { x: g.width / 2, y: visibleHeight / 2, opacity: bloom ? 1 : 0, scale: 1 });
+        // 배경과 제목도 흰 원을 배치한 같은 프레임에 갱신한다.
+        if (progress === 1 || songIntroHold) paintSong();
+    };
+    const schedule = () => {
+        if (!frame) frame = requestAnimationFrame(paint);
+    };
+    const measure = () => {
+        const rect = scrollDrawSvg.getBoundingClientRect();
+        const storyRect = storiesScroll.getBoundingClientRect();
+        const openRect = scrollOpen.getBoundingClientRect();
+        const width = document.documentElement.clientWidth;
+        const height = stories.clientHeight;
+        const scale = rect.width / scrollDrawSvg.viewBox.baseVal.width;
+        const top = rect.top + window.scrollY - hold;
+        const left = rect.left - shift;
+        const storyTop = storyRect.top + window.scrollY;
+        const trigger = ScrollTrigger.getAll().find(item => item.trigger === storiesScroll && !item.vars.endTrigger);
+        const storyTravel = Math.max(0, storyRect.height - height);
+        const totalTravel = trigger ? trigger.end - trigger.start : storyTravel;
+        const main = Math.max(height, totalTravel - height * 1.2);
+        shift = width / 2 - left - startPoint.x * scale;
+        geometry = {
+            top, scale, width, height, storyTop, storyTravel,
+            drawStart: top - height * 0.8,
+            drawEnd: top + rect.height - height * 0.3,
+            exitStart: storyTop + main,
+            growStart: storyTop + main + height * 1.2 * STORIES_IRIS_END,
+            openTop: openRect.top + window.scrollY,
+            openHeight: openRect.height
+        };
+        schedule();
+    };
+    mobileScrollDraw = { schedule };
+    // 주소창이 접히는 높이 변화는 진행률의 시작·끝을 바꾸지 않는다.
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule, { passive: true });
+    window.visualViewport?.addEventListener("resize", schedule, { passive: true });
+    ScrollTrigger.addEventListener("refresh", measure);
+    measure();
 }
 
 // 마스크와 점은 같은 진행률을 사용한다. 경로를 측정하면 점도 다시 배치한다.
@@ -1728,6 +1892,11 @@ function initScrollDraw() {
 
     if (reduceMotion) {
         paintDraw(1);
+        return;
+    }
+
+    if (compactScrollDraw && storiesScroll && stories && scrollOpen) {
+        initMobileScrollDraw();
         return;
     }
 
@@ -2018,7 +2187,7 @@ function initSong() {
             start: "top bottom",
             endTrigger: ".song-scroll",
             end: "bottom bottom",
-            onUpdate: paintSong
+            onUpdate: () => compactScrollDraw ? mobileScrollDraw?.schedule() : paintSong()
         });
     }
 }
