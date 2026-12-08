@@ -2500,13 +2500,14 @@ img {
 }
 
 .scroll-draw__dot {
+    --scroll-dot-radius: 6px;
     position: fixed;
     top: 0;
     left: 0;
     z-index: 40;
-    width: 12px;
-    height: 12px;
-    margin: -6px 0 0 -6px;
+    width: calc(var(--scroll-dot-radius) * 2);
+    height: calc(var(--scroll-dot-radius) * 2);
+    margin: calc(var(--scroll-dot-radius) * -1) 0 0 calc(var(--scroll-dot-radius) * -1);
     border-radius: 50%;
     background: var(--color-white);
     pointer-events: none;

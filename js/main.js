@@ -1,4 +1,6 @@
 gsap.registerPlugin(ScrollTrigger);
+// 주소창이 접히며 생기는 모바일 높이 변화는 고정 구간을 다시 시작하지 않는다.
+ScrollTrigger.config({ ignoreMobileResize: true });
 
 // 01. 공통 설정과 계산 함수
 // ---------------------------------------------------------------------------
@@ -108,6 +110,7 @@ function initHero() {
     function paintOpening() {
         if (!openingGeometry) return;
         const p = openingState.progress;
+        opening.hidden = p >= 0.999;
         const active = p < 0.99;
         if (active && (!openingActive || selected !== "desktop")) {
             selected = "desktop";
@@ -513,7 +516,7 @@ function initPrinciplesToggles() {
 
 // 04. 화면 크기 변경 시 스크롤 위치 복원
 // ---------------------------------------------------------------------------
-// 리사이즈 후 고정 구간을 다시 계산하고 이전 스크롤 위치를 복원한다.
+// 실제 너비가 바뀐 경우에만 배치를 재구성하고 이전 스크롤 위치를 복원한다.
 function initResizeRestoration() {
     const resizeScrollKey = "onescroll-resize-y";
     const savedResizeY = sessionStorage.getItem(resizeScrollKey);
@@ -527,11 +530,12 @@ function initResizeRestoration() {
 
     let resizeReloadTimer;
     const resizeWidth = window.innerWidth;
-    const resizeHeight = window.innerHeight;
     window.addEventListener("resize", () => {
         clearTimeout(resizeReloadTimer);
+        if (window.innerWidth === resizeWidth) return;
         resizeReloadTimer = setTimeout(() => {
-            if (window.innerWidth === resizeWidth && window.innerHeight === resizeHeight) return;
+            // 모바일 주소창·키보드로 높이만 달라질 때는 페이지를 재로딩하지 않는다.
+            if (window.innerWidth === resizeWidth) return;
             sessionStorage.setItem(resizeScrollKey, String(window.scrollY));
             location.reload();
         }, 250);
@@ -1449,6 +1453,13 @@ let scrollDrawProgress = 0;
 let scrollDrawHold = 0;
 let scrollDrawMeasuring = false;
 const scrollDot = document.querySelector(".scroll-draw__dot");
+let scrollDotRadius = 6;
+
+function setScrollDotRadius(radius = 6) {
+    scrollDotRadius = radius;
+    // Draw at the final size instead of magnifying a tiny composited bitmap.
+    if (scrollDot) scrollDot.style.setProperty("--scroll-dot-radius", `${radius}px`);
+}
 const scrollDrawPath = document.querySelector("#draw-path");
 const scrollLpPath = document.querySelector("#lp-player-path");
 const scrollStem = document.querySelector(".scroll-draw__stem");
@@ -1482,6 +1493,7 @@ function scrollDotPoint(progress) {
 function placeScrollDot(progress) {
     const screen = scrollDotPoint(progress);
     if (!screen || !scrollDot) return;
+    setScrollDotRadius();
     gsap.set(scrollDot, { x: screen.x, y: screen.y, opacity: 1, scale: 1 });
 }
 
@@ -1557,11 +1569,13 @@ function paintScrollConnector() {
         opacity: grow > 0.001 && height > 1 ? 1 : 0
     });
     if (!scrollDot || scrollDrawActive || grow <= 0 || scrollDrawProgress >= 1) return;
+    setScrollDotRadius();
     gsap.set(scrollDot, { x: pathStart.x, y: tipY, opacity: 1, scale: 1 });
 }
 
 function placeScrollDotFromExit(exit) {
     if (!scrollDot || scrollDrawActive || connectorGrow() > 0) return;
+    setScrollDotRadius();
     const iris = clamp(exit / STORIES_IRIS_END, 0, 1);
     if (iris < 0.92) {
         gsap.set(scrollDot, { opacity: 0 });
@@ -1590,7 +1604,10 @@ function drawEndScroll() {
 function hideScrollExit() {
     if (scrollExitPath) scrollExitPath.style.opacity = "0";
     if (scrollExitStem) gsap.set(scrollExitStem, { opacity: 0, height: 0 });
-    if (scrollDot && scrollDrawProgress >= 0.995) gsap.set(scrollDot, { opacity: 0, scale: 1 });
+    if (scrollDot && scrollDrawProgress >= 0.995) {
+        gsap.set(scrollDot, { opacity: 0, scale: 1 });
+        setScrollDotRadius();
+    }
 }
 
 // 연결선·점·확대 원의 X좌표를 맞춰 레코드 아래의 선을 곧게 유지한다.
@@ -1653,14 +1670,15 @@ function paintScrollExit() {
         });
     }
 
-    const cover = Math.hypot(window.innerWidth, window.innerHeight) / 12 * 1.08;
+    const coverRadius = Math.hypot(window.innerWidth, window.innerHeight) * 0.54;
 
     if (scrollDot && (!scrollDrawActive || scrollDrawProgress >= 1)) {
+        setScrollDotRadius(showBloom ? lerp(6, coverRadius, bloomT) : 6);
         if (showBloom) {
             gsap.set(scrollDot, {
                 x: centerX,
                 y: window.innerHeight / 2,
-                scale: lerp(1, cover, bloomT),
+                scale: 1,
                 opacity: 1,
                 transformOrigin: "50% 50%"
             });
@@ -1928,7 +1946,6 @@ function paintSong() {
     const openTop = open ? open.top + window.scrollY : 0;
     const travel = scrollOpen ? Math.max(1, scrollOpen.offsetHeight - window.innerHeight) : 1;
     const bloomT = open ? clamp((window.scrollY - openTop) / travel, 0, 1) : 0;
-    const dotScale = scrollDot ? Number(gsap.getProperty(scrollDot, "scale")) || 1 : 1;
     const dotX = scrollDot ? Number(gsap.getProperty(scrollDot, "x")) : 0;
     const dotY = scrollDot ? Number(gsap.getProperty(scrollDot, "y")) : 0;
     const dotAtCenter = Math.abs(dotX - window.innerWidth / 2) < 4 && Math.abs(dotY - window.innerHeight / 2) < 4;
@@ -1948,7 +1965,7 @@ function paintSong() {
             yPercent: -50,
             y: 0,
             opacity: 1,
-            clipPath: `circle(${6 * dotScale}px at 50% 50%)`
+            clipPath: `circle(${scrollDotRadius}px at 50% 50%)`
         });
         placeSongIntroScale();
         return;
