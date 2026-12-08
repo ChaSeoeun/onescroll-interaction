@@ -1572,6 +1572,7 @@ let scrollDrawMeasuring = false;
 const compactScrollDraw = window.matchMedia("(max-width: 1199px), (hover: none) and (pointer: coarse)").matches;
 let mobileScrollDraw = null;
 let scrollDrawLengthCache = null;
+let scrollNoteGeometryCache = null;
 const scrollDot = document.querySelector(".scroll-draw__dot");
 let scrollDotRadius = 6;
 
@@ -1582,15 +1583,65 @@ function setScrollDotRadius(radius = 6) {
     if (scrollDot) scrollDot.style.setProperty("--scroll-dot-radius", `${radius}px`);
 }
 const scrollDrawPath = document.querySelector("#draw-path");
+const scrollNoteReveal = document.querySelector("#draw-reveal-path");
 const scrollLpPath = document.querySelector("#lp-player-path");
 const scrollStem = document.querySelector(".scroll-draw__stem");
 const scrollDrawSvg = document.querySelector(".scroll-draw");
 const scrollExitPath = document.querySelector(".scroll-exit__path");
 const scrollOpen = document.querySelector(".scroll-open");
 
+// 음표의 원본은 M/L로 이어진 폴리라인이다. 길이와 지난 구간을 한 번만 준비한다.
+function scrollNoteGeometry() {
+    if (scrollNoteGeometryCache) return scrollNoteGeometryCache;
+    const values = scrollDrawPath.getAttribute("d").match(/[-+]?(?:\d*\.?\d+)(?:e[-+]?\d+)?/gi).map(Number);
+    const points = [];
+    let distance = 0;
+    let prefix = "";
+    for (let index = 0; index < values.length; index += 2) {
+        const x = values[index];
+        const y = values[index + 1];
+        if (points.length) {
+            const previous = points[points.length - 1];
+            distance += Math.hypot(x - previous.x, y - previous.y);
+        }
+        prefix += `${points.length ? " L" : "M"}${x} ${y}`;
+        points.push({ x, y, distance, prefix });
+    }
+    scrollNoteGeometryCache = { points, length: distance };
+    return scrollNoteGeometryCache;
+}
+
+function scrollNotePointAt(distance) {
+    const { points, length } = scrollNoteGeometry();
+    const position = clamp(distance, 0, length);
+    let low = 0;
+    let high = points.length - 1;
+    while (low + 1 < high) {
+        const middle = (low + high) >> 1;
+        if (points[middle].distance <= position) low = middle;
+        else high = middle;
+    }
+    const from = points[low];
+    const to = points[high];
+    const t = (position - from.distance) / (to.distance - from.distance || 1);
+    return { x: lerp(from.x, to.x, t), y: lerp(from.y, to.y, t), prefix: from.prefix };
+}
+
+function paintScrollNote(progress) {
+    if (!scrollNoteReveal) return;
+    const { length } = scrollNoteGeometry();
+    const t = clamp(progress, 0, 1);
+    const point = scrollNotePointAt(length * t);
+    // 아직 그리지 않은 구간은 점선으로 가리지 않고 경로 데이터에서 완전히 제외한다.
+    const drawing = t > 0 ? `${point.prefix} L${point.x} ${point.y}` : "";
+    if (scrollNoteReveal.getAttribute("d") !== drawing) scrollNoteReveal.setAttribute("d", drawing);
+    const visibility = t > 0 ? "visible" : "hidden";
+    if (scrollNoteReveal.style.visibility !== visibility) scrollNoteReveal.style.visibility = visibility;
+}
+
 function scrollDrawLengths() {
     if (scrollDrawLengthCache) return scrollDrawLengthCache;
-    const noteLen = scrollDrawPath ? scrollDrawPath.getTotalLength() : 0;
+    const noteLen = scrollDrawPath ? scrollNoteGeometry().length : 0;
     const lpLen = scrollLpPath ? scrollLpPath.getTotalLength() : 0;
     scrollDrawLengthCache = { noteLen, lpLen, total: noteLen + lpLen || 1 };
     return scrollDrawLengthCache;
@@ -1603,11 +1654,13 @@ function scrollDotPoint(progress) {
     const dist = total * clamp(progress, 0, 1);
     const path = scrollLpPath && dist > noteLen ? scrollLpPath : scrollDrawPath;
     const localT = path === scrollDrawPath ? (noteLen ? dist / noteLen : 0) : (lpLen ? (dist - noteLen) / lpLen : 1);
-    const point = path.getPointAtLength(path.getTotalLength() * clamp(localT, 0, 1));
+    const point = path === scrollDrawPath
+        ? scrollNotePointAt(noteLen * clamp(localT, 0, 1))
+        : path.getPointAtLength(lpLen * clamp(localT, 0, 1));
     const local = path.ownerSVGElement.createSVGPoint();
     local.x = point.x;
     local.y = point.y;
-    const ctm = path.getScreenCTM();
+    const ctm = (path === scrollDrawPath ? scrollDrawSvg : path).getScreenCTM();
     if (!ctm) return null;
     return local.matrixTransform(ctm);
 }
@@ -1636,7 +1689,7 @@ function alignScrollDraw() {
     if (!scrollDrawSvg || !scrollDrawPath) return;
     const width = scrollDrawSvg.getBoundingClientRect().width;
     if (!width) return;
-    const start = scrollDrawPath.getPointAtLength(0);
+    const start = scrollNotePointAt(0);
     const section = scrollDrawSvg.parentElement.getBoundingClientRect();
     const viewportShift = window.innerWidth / 2 - (section.left + section.width / 2);
     const shift = viewportShift + width / 2 - (start.x / scrollDrawSvg.viewBox.baseVal.width) * width;
@@ -1814,6 +1867,10 @@ function paintScrollExit() {
 function setDrawOffset(path, offset) {
     if (!path) return;
     const remaining = clamp(Number(offset), 0, 1);
+    if (path === scrollDrawPath) {
+        paintScrollNote(1 - remaining);
+        return;
+    }
     const visibility = remaining >= 1 ? "hidden" : "visible";
     if (path.style.visibility !== visibility) path.style.visibility = visibility;
     const { noteLen, lpLen } = scrollDrawLengths();
@@ -1834,14 +1891,14 @@ function initMobileScrollDraw() {
         scrollDrawSvg.appendChild(element);
         return element;
     };
-    const startPoint = scrollDrawPath.getPointAtLength(0);
+    const startPoint = scrollNotePointAt(0);
     const { noteLen, lpLen, total } = scrollDrawLengths();
     const noteShare = noteLen / total;
     const lpOffset = scrollLpPath?.transform.baseVal.consolidate()?.matrix;
     const pointAt = progress => {
         const distance = total * clamp(progress, 0, 1);
         if (!scrollLpPath || distance <= noteLen) {
-            return scrollDrawPath.getPointAtLength(Math.min(noteLen, distance));
+            return scrollNotePointAt(Math.min(noteLen, distance));
         }
         const point = scrollLpPath.getPointAtLength(Math.min(lpLen, distance - noteLen));
         return lpOffset ? point.matrixTransform(lpOffset) : point;
@@ -2000,12 +2057,7 @@ function initScrollDraw() {
     if (!scrollDrawSvg || !scrollDrawPath) return;
     if (scrollDot) document.body.appendChild(scrollDot);
     const lengths = scrollDrawLengths();
-    [scrollDrawPath, scrollLpPath].forEach(path => {
-        if (!path) return;
-        // 실제 길이의 단일 대시를 사용해 경로 중간에 다음 대시가 미리 보이지 않게 한다.
-        const length = path === scrollDrawPath ? lengths.noteLen : lengths.lpLen;
-        path.setAttribute("stroke-dasharray", `${length} ${length}`);
-    });
+    if (scrollLpPath) scrollLpPath.setAttribute("stroke-dasharray", `${lengths.lpLen} ${lengths.lpLen}`);
     const paintDraw = (progress) => {
         scrollDrawProgress = progress;
         const { noteLen, total } = scrollDrawLengths();
